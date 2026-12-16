@@ -499,28 +499,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 /* why: the roadmap (src/scroll/roadmap.js) */
 .why { position: relative; }
-.why .opener, .road { position: relative; } /* no z-index: a hot stop must rise above the wash */
-/* the plane: road, stops and logo tilt back like the rink, all around one vanishing point (--pcx, --py set in roadmap.js) */
-.road { padding: 4vh 0 30vh; --tilt: 11deg; --persp: 1200px; }
-/* each piece's own perspective is shifted to the shared vanishing point (its --ex/--ey: its transform origin in road px) */
-.road .stop, .road .road__end { transform: translate(calc(var(--pcx, 0px) - var(--ex, 0px)), calc(var(--py, 0px) - var(--ey, 0px))) perspective(var(--persp)) rotateX(var(--tilt)) translate(calc(var(--ex, 0px) - var(--pcx, 0px)), calc(var(--ey, 0px) - var(--py, 0px))); }
-.road__svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none;
-  transform-origin: var(--pcx, 50%) var(--py, 50%); transform: perspective(var(--persp)) rotateX(var(--tilt)); }
-.road__bed { fill: none; stroke: var(--fg); stroke-opacity: 0.06; stroke-width: 34; stroke-linecap: round; stroke-linejoin: round; }
-.road__lane { fill: none; stroke: var(--fg); stroke-opacity: 0.28; stroke-width: 1.5; stroke-dasharray: 2 12; stroke-linecap: round; }
-.road__trail { fill: none; stroke: var(--blue); stroke-width: 3; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(0, 123, 255, 0.7)); }
-.road__node { fill: var(--bg); stroke: var(--fg); stroke-opacity: 0.4; stroke-width: 1.5; transition: fill 0.4s, stroke 0.4s, r 0.4s var(--ease); }
-.road__node.is-reached { fill: var(--blue); stroke: var(--blue); stroke-opacity: 1; r: 7; }
-.road__rider { fill: var(--blue); filter: drop-shadow(0 0 10px rgba(0, 123, 255, 0.85)); transition: opacity 0.6s var(--ease); }
-.road.is-arrived .road__rider { opacity: 0; transition-delay: 0.15s; }
-/* the end of the road: the N lands in the full logo, which opens out from it, then the button rises */
-.road__end { position: relative; display: flex; flex-direction: column; align-items: center; gap: 38px; margin-top: 16vh; }
-.road__logo { width: clamp(260px, 30vw, 460px); line-height: 0; opacity: 0; clip-path: inset(-20% 51% -20% 36.5%);
-  transition: opacity 0.25s, clip-path 1.1s var(--ease) 0.2s; }
-.road__logo img { width: 100%; height: auto; }
-.road.is-arrived .road__logo { opacity: 1; clip-path: inset(-20% -2% -20% -2%); }
-.road__cta { opacity: 0; translate: 0 22px; pointer-events: none; transition: opacity 0.6s var(--ease), translate 0.8s var(--ease); }
-.road.is-arrived .road__cta { opacity: 1; translate: none; pointer-events: auto; transition-delay: 0.7s; }
+.why .opener { position: relative; }
 /* the stadium pitch picture behind, faded and blurred: it runs the whole roadmap (roof and floodlights at the top,
    the pitch receding under the road) and drifts in perspective with scroll (roadmap.js) */
 .why__bg { position: absolute; inset: 0; overflow: clip; pointer-events: none;
@@ -534,28 +513,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   -webkit-mask-image: var(--fade), linear-gradient(90deg, transparent, #000 24%, #000 76%, transparent);
   mask-composite: intersect; -webkit-mask-composite: source-in; }
 [data-theme='light'] .why__bg-img { opacity: 0.16; filter: blur(5px) invert(1); } /* a light pitch on the light page */
-.road__shadow { fill: var(--fg); }
-/* the stops alternate left and right, each one row step below the last, so both sides are evenly spaced */
-.road__stops { position: relative; display: grid; grid-template-columns: 1fr 1fr; column-gap: clamp(140px, 16vw, 260px); grid-auto-rows: clamp(130px, 19vh, 190px); }
-.stop {
-  position: relative; grid-column: 1; grid-row: var(--row) / span 2; align-self: center; width: 100%; max-width: 420px; justify-self: end; padding: 26px 30px 30px;
-  border: 1px solid var(--hair); border-radius: 18px; background: color-mix(in srgb, var(--bg) 72%, transparent);
-  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); outline: none; cursor: default;
-  opacity: 0; translate: 0 40px; scale: 0.96; filter: blur(6px);
-  transition: opacity 0.7s var(--ease), translate 0.8s var(--ease), scale 0.8s var(--ease), filter 0.7s var(--ease), color 0.5s, border-color 0.5s, background 0.5s;
-}
-.stop--right { grid-column: 2; justify-self: start; }
-.stop.is-reached { opacity: 1; translate: none; scale: none; filter: none; }
-.stop:focus-visible { box-shadow: 0 0 0 2px var(--blue); }
-.stop .row__no { color: var(--accent); }
-/* hover: the stop grows (same colours) and an ink wash in the page colour spreads from it, hiding the rest */
-.stop { transform-origin: right center; }
-.stop--right { transform-origin: left center; }
-.stop.is-reached.is-hot { z-index: 31; scale: 1.16; border-color: var(--blue); transition-duration: 0.7s, 0.9s, 0.9s, 0.7s, 0.5s, 0.5s, 0.5s; }
-.stop.is-hot h3 { color: var(--fg); }
-.stop.is-hot p { color: var(--fg); }
-.why__wash { position: fixed; inset: 0; z-index: 30; pointer-events: none; opacity: 0;
-  background: radial-gradient(circle at var(--wx, 50%) var(--wy, 50%), var(--bg) 0, var(--bg) calc(var(--wr, 0px) * 0.62), color-mix(in srgb, var(--bg) 70%, transparent) calc(var(--wr, 0px) * 0.82), transparent var(--wr, 0px)); }
 .about__grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 4vw; align-items: center; padding-bottom: 18vh; }
 .about .opener { grid-template-columns: 1fr; padding-bottom: 8vh; }
 .about .opener .stroke { display: none; }
@@ -693,9 +650,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .features__text { max-height: none; opacity: 1; margin-top: 4px; }
   .grid-list { grid-template-columns: 1fr 1fr; }
   .grid-list li { padding: 24px 16px 28px 0 !important; border-right: 0 !important; }
-  .road__stops { grid-template-columns: 1fr; padding-left: 52px; }
-  .road__stops { grid-auto-rows: auto; }
-  .stop, .stop:nth-child(n) { grid-column: 1; grid-row: auto; justify-self: stretch; margin-bottom: 5vh; max-width: none; transform-origin: left center; }
   .about__grid, .about__cols, .form, .offices, .footer__links { grid-template-columns: 1fr; }
   .regions { grid-template-columns: 1fr 1fr; gap: 24px 20px; margin-top: 24px; }
   .about__globe { max-width: 340px; }
@@ -706,11 +660,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 
 /* ---------- roadmap 3D infographics (src/ui/roadArt.js): shown opposite the hovered stop, above the ink wash ---------- */
-.stop-art { grid-row: var(--row) / span 2; grid-column: 2; align-self: center; justify-self: start; position: relative; z-index: 32;
-  width: 420px; height: 380px; pointer-events: none; opacity: 0; visibility: hidden; transform: translateY(24px) scale(0.92);
-  transition: opacity 0.5s var(--ease), transform 0.7s var(--ease), visibility 0s linear 0.5s; }
-.stop-art--left { grid-column: 1; justify-self: end; }
-.stop-art.is-on { opacity: 1; visibility: visible; transform: none; transition-delay: 0.15s, 0.15s, 0s; }
 .a3 { position: absolute; left: 40px; top: 40px; width: 340px; height: 300px; perspective: 1100px; perspective-origin: 50% 30%; transform: scale(1.3); transform-origin: 50% 50%; }
 .a3__floor { position: absolute; left: 40px; top: 30px; width: 260px; height: 260px; transform-style: preserve-3d;
   transform: rotateX(58deg) rotateZ(-40deg); animation: a3-sway 9s ease-in-out infinite alternate; }
@@ -802,7 +751,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .a3-coin .a3__face { animation-delay: inherit; }
 @keyframes a3-fade { 0% { opacity: 0; } 20%, 70% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .a3 *, .a3__floor { animation: none !important; } }
-@media (max-width: 900px) { .stop-art { display: none; } }
 
 /* the opening logo's scroll cue (src/gl/logoLoader.js) */
 .intro-cue { position: fixed; left: 50%; bottom: clamp(28px, 7vh, 64px); z-index: 96; translate: -50% 0; display: flex; flex-direction: column;
@@ -819,8 +767,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 @keyframes intro-wheel { 0% { transform: translateY(0); opacity: 0; } 25% { opacity: 1; } 80%, 100% { transform: translateY(12px); opacity: 0; } }
 .intro-wash { position: fixed; inset: 0; z-index: 95; width: 100%; height: 100%; pointer-events: none; }
 
-@media (max-width: 900px) { .road { --tilt: 0deg; } }
-@media (prefers-reduced-motion: reduce) { .road__logo { transition: none; } }
 
 /* in-page link warp (src/scroll/smooth.js): the page zooms out behind a glass pane, a shine sweeps, fade, jump, back */
 .warp { position: fixed; inset: 0; z-index: 97; pointer-events: none; visibility: hidden; opacity: 0; overflow: hidden; }
@@ -1297,3 +1243,185 @@ html.no-webgl .galaxy__stage { display: none; }
 .roots__icon { transition: color 0.3s; }
 .roots__item a:hover .roots__icon, .roots__item a:focus-visible .roots__icon { color: #fff; }
 :root[data-theme="light"] .roots__item a:hover .roots__icon, :root[data-theme="light"] .roots__item a:focus-visible .roots__icon { color: #000; }
+
+/* ---------- why: the stadium tunnel (src/scroll/roadmap.js) ----------
+   A tall .tunnel pins a stage; the arches, the light and every step are moved from JS (scale / opacity / blur about the stage centre,
+   the vanishing point). Text on one side and the graphic on the other, swapping every step. */
+.tunnel { position: relative; margin: 0 calc(-1 * var(--m)); height: calc((var(--n) + 1) * 100vh); height: calc((var(--n) + 1) * 100svh); }
+.tunnel__stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+/* the film: the Blender camera walking down the tunnel (canvas), then a scrim so the text and displays stay readable */
+.tunnel__film { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tunnel__stage::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.1) 30%, rgba(0, 0, 0, 0.1) 70%, rgba(0, 0, 0, 0.55)), radial-gradient(ellipse 90% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.6) 100%); }
+.tunnel__steps { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.tstep { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; align-items: center; column-gap: 4vw; padding: 13vh var(--m) 9vh; pointer-events: none; }
+.tstep.is-now { pointer-events: auto; }
+.tstep__text { grid-column: 1; grid-row: 1; justify-self: start; max-width: 520px; will-change: transform, opacity; }
+.tstep__art { grid-column: 2; grid-row: 1; justify-self: center; position: relative; width: 420px; height: 380px; will-change: transform, opacity; }
+.tstep__artbox { position: absolute; inset: 0; transform: scale(1.1); }
+.tstep--flip .tstep__text { grid-column: 2; justify-self: start; }
+.tstep--flip .tstep__art { grid-column: 1; }
+.tstep__no { display: flex; align-items: center; gap: 14px; font-family: var(--display); font-variation-settings: 'wdth' 70; font-stretch: 70%; font-weight: 700; font-size: 15px; letter-spacing: 0.14em; color: var(--accent); }
+.tstep__no::before { content: ''; width: 46px; height: 2px; background: var(--blue); box-shadow: 0 0 10px rgba(0, 123, 255, 0.8); }
+.tstep__no em { font-style: normal; color: var(--fg-soft); }
+.tstep h3 { font-family: var(--display); font-variation-settings: 'wdth' 62; font-stretch: 62%; font-weight: 800; text-transform: uppercase;
+  font-size: clamp(52px, 7.4vw, 124px); line-height: 0.88; letter-spacing: -0.01em; margin: 20px 0 22px; text-wrap: balance; }
+.tstep p { color: var(--fg-soft); font-size: clamp(16px, 1.3vw, 21px); line-height: 1.5; max-width: 30ch; margin: 0; }
+/* the end of the tunnel: the logo and the button come out of the light */
+.tunnel__end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 38px; pointer-events: none; visibility: hidden; }
+.tunnel__end .road__logo { width: clamp(260px, 30vw, 460px); line-height: 0; will-change: transform, opacity; }
+.tunnel__end .road__logo img { width: 100%; height: auto; }
+.tunnel__end .road__cta { will-change: transform, opacity; }
+.tunnel.is-arrived .road__cta { pointer-events: auto; }
+.tunnel__rail { position: absolute; left: 50%; bottom: 5vh; translate: -50% 0; width: min(220px, 40vw); height: 2px; background: var(--hair); z-index: 2; pointer-events: none; }
+.tunnel__rail b { display: block; height: 100%; background: var(--blue); transform-origin: 0 50%; transform: scaleX(0); box-shadow: 0 0 10px rgba(0, 123, 255, 0.8); }
+@media (min-width: 1600px) { .tstep__artbox { transform: scale(1.35); } }
+@media (max-width: 1200px) { .tstep__artbox { transform: scale(0.9); } .tstep__art { width: 360px; } }
+@media (max-width: 900px) {
+  .tstep { grid-template-columns: 1fr; grid-template-rows: auto 260px; align-content: center; row-gap: 2vh; padding: 12vh var(--m) 8vh; }
+  .tstep__text, .tstep--flip .tstep__text { grid-column: 1; grid-row: 1; justify-self: start; max-width: none; }
+  .tstep--flip .tstep__text { justify-self: end; text-align: right; }
+  .tstep--flip .tstep__no { flex-direction: row-reverse; }
+  .tstep__art, .tstep--flip .tstep__art { grid-column: 1; grid-row: 2; width: 100%; height: 260px; justify-self: center; }
+  .tstep__artbox { transform: scale(0.62); }
+  .tstep h3 { font-size: clamp(44px, 14vw, 80px); }
+  .tstep p { max-width: 34ch; }
+  .tstep--flip p { margin-left: auto; }
+}
+/* reduced motion: no pinning, a plain list of the reasons, then the logo */
+.tunnel.is-flat { height: auto; }
+.is-flat .tunnel__stage { position: static; height: auto; overflow: visible; }
+.is-flat .tunnel__stage::after, .is-flat .tunnel__film, .is-flat .tunnel__rail, .is-flat .tstep__art { display: none; }
+.is-flat .tunnel__steps { position: static; }
+.is-flat .tstep { position: relative; inset: auto; display: block; padding: 6vh var(--m); pointer-events: auto; }
+.is-flat .tunnel__end { position: static; visibility: visible; padding: 10vh 0 16vh; pointer-events: auto; }
+.is-flat .road__cta { pointer-events: auto; }
+
+/* ---------- the tunnel displays (src/ui/tunnelArt.js): lit glass panels mounted in the tunnel ---------- */
+.tstep__artbox { display: grid; place-items: center; }
+.hud { position: relative; width: 410px; padding: 40px 22px 18px; border-radius: 14px; color: #cfe3ff;
+  background: linear-gradient(160deg, rgba(8, 24, 52, 0.72), rgba(3, 8, 20, 0.82)); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(80, 150, 255, 0.28); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 60px rgba(0, 123, 255, 0.22), inset 0 0 40px rgba(0, 123, 255, 0.08);
+  transform: perspective(1100px) rotateY(-9deg) rotateX(2deg); }
+.tstep--flip .hud { transform: perspective(1100px) rotateY(9deg) rotateX(2deg); }
+.hud::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.1), transparent 28%), repeating-linear-gradient(0deg, rgba(120, 180, 255, 0.04) 0 1px, transparent 1px 4px); }
+.hud__c { position: absolute; width: 14px; height: 14px; border: 0 solid #4da3ff; opacity: 0.9; }
+.hud__c--tl { left: -1px; top: -1px; border-width: 2px 0 0 2px; border-top-left-radius: 14px; } .hud__c--tr { right: -1px; top: -1px; border-width: 2px 2px 0 0; border-top-right-radius: 14px; }
+.hud__c--bl { left: -1px; bottom: -1px; border-width: 0 0 2px 2px; border-bottom-left-radius: 14px; } .hud__c--br { right: -1px; bottom: -1px; border-width: 0 2px 2px 0; border-bottom-right-radius: 14px; }
+.hud__bar { position: absolute; left: 22px; right: 22px; top: 13px; display: flex; align-items: center; gap: 8px; font: 600 10px/1 'Inter', sans-serif; letter-spacing: 0.2em; color: #8fb8f0; }
+.hud__dot { width: 6px; height: 6px; border-radius: 50%; background: #3d9bff; box-shadow: 0 0 8px #3d9bff; animation: hud-blink 1.8s ease-in-out infinite; }
+.hud__rec { margin-left: auto; width: 34px; height: 2px; background: linear-gradient(90deg, transparent, #3d9bff); }
+.hud__svg { display: block; width: 100%; height: auto; overflow: visible; stroke: #4da3ff; stroke-width: 1.3; }
+.hud-t { font: 600 9px 'Inter', sans-serif; letter-spacing: 0.14em; fill: #8fb8f0; stroke: none; }
+.hud-t--s { font-size: 7.5px; letter-spacing: 0.1em; }
+@keyframes hud-blink { 50% { opacity: 0.35; } }
+/* 1 plans: the highlight walks across the cards */
+/* 2 support */
+.hs__row { fill: rgba(255, 255, 255, 0.03); stroke: rgba(120, 180, 255, 0.3); } .hs__ln { stroke: rgba(160, 200, 255, 0.4); }
+.hs__dot { fill: rgba(160, 200, 255, 0.25); stroke: none; animation: hs-dot 6s infinite; } .hs__ok { stroke: #6db4ff; opacity: 0; animation: hs-ok 6s infinite; }
+.hs1 .hs__dot, .hs1 .hs__ok { animation-delay: 1.2s; } .hs2 .hs__dot, .hs2 .hs__ok { animation-delay: 2.4s; } .hs3 .hs__dot, .hs3 .hs__ok { animation-delay: 3.6s; }
+@keyframes hs-dot { 0%, 15% { fill: rgba(160, 200, 255, 0.25); } 25%, 90% { fill: #3d9bff; } 100% { fill: rgba(160, 200, 255, 0.25); } }
+@keyframes hs-ok { 0%, 15% { opacity: 0; } 25%, 90% { opacity: 1; } 100% { opacity: 0; } }
+.hs__radar circle, .hs__radar path { stroke: rgba(120, 180, 255, 0.35); fill: none; } .hs__sweep { fill: rgba(0, 123, 255, 0.3) !important; stroke: none !important; transform-origin: 278px 96px; animation: hs-sweep 4s linear infinite; }
+.hs__ping { fill: #6db4ff !important; stroke: none !important; animation: hud-blink 1.6s infinite; }
+@keyframes hs-sweep { to { transform: rotate(360deg); } }
+.hs__rel { stroke: rgba(120, 180, 255, 0.3); } .hs__rd { fill: #050a16; stroke: #4da3ff; animation: hs-rd 6s infinite; }
+.hs__rd:nth-of-type(2) { animation-delay: 0.5s; } .hs__rd:nth-of-type(3) { animation-delay: 1s; } .hs__rd:nth-of-type(4) { animation-delay: 1.5s; } .hs__rd:nth-of-type(5) { animation-delay: 2s; } .hs__rd:nth-of-type(6) { animation-delay: 2.5s; }
+@keyframes hs-rd { 0%, 40% { fill: #050a16; } 50%, 100% { fill: #3d9bff; } }
+/* 3 branding */
+.hb__s { stroke: rgba(255, 255, 255, 0.25); animation: hb-s 5s infinite; transform-box: fill-box; transform-origin: center; } .hb__s1 { animation-delay: .4s; } .hb__s2 { animation-delay: .8s; } .hb__s3 { animation-delay: 1.2s; } .hb__s4 { animation-delay: 1.6s; }
+@keyframes hb-s { 0%, 30%, 100% { transform: none; } 10% { transform: translateY(-6px) scale(1.06); } }
+.hb__crest { fill: rgba(0, 123, 255, 0.12); stroke: rgba(120, 180, 255, 0.5); } .hb__n path { fill: #3d9bff; stroke: none; filter: drop-shadow(0 0 8px rgba(0, 123, 255, 0.9)); }
+.hb__aa { font: 800 64px 'Archivo', sans-serif; fill: #fff; stroke: none; font-stretch: 70%; } .hb__ln { stroke: rgba(160, 200, 255, 0.35); }
+.hb__tg { fill: rgba(0, 123, 255, 0.3); stroke: #4da3ff; } .hb__tk { fill: #fff; stroke: none; animation: hb-tk 3s ease-in-out infinite alternate; } @keyframes hb-tk { to { transform: translateX(30px); } }
+/* 4 pitch */
+.hx__f { fill: rgba(0, 123, 255, 0.06); stroke: rgba(120, 180, 255, 0.45); } .hx__l { stroke: rgba(120, 180, 255, 0.3); fill: none; }
+.hx__pass { stroke: #4da3ff; stroke-dasharray: 3 7; opacity: 0.8; animation: hx-dash 1.4s linear infinite; } @keyframes hx-dash { to { stroke-dashoffset: -20; } }
+.hx__p { fill: #06101f; stroke: #6db4ff; stroke-width: 2; animation: hx-p 3.2s ease-in-out infinite; animation-delay: var(--d); } @keyframes hx-p { 50% { fill: #3d9bff; } }
+.hx__ball { fill: #fff; stroke: none; filter: drop-shadow(0 0 6px #fff); animation: hx-ball 4.4s ease-in-out infinite; }
+@keyframes hx-ball { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(60px, -30px); } 40% { transform: translate(150px, 0); } 60% { transform: translate(240px, 0); } 80% { transform: translate(240px, -65px); } }
+/* 5 revenue */
+.hr__grid { stroke: rgba(120, 180, 255, 0.18); } .hr__bar { fill: rgba(0, 123, 255, 0.35); stroke: #4da3ff; transform-box: fill-box; transform-origin: bottom; animation: hr-bar 4.5s ease-in-out infinite; }
+.hr1 .hr__bar { animation-delay: .25s; } .hr2 .hr__bar { animation-delay: .5s; } .hr3 .hr__bar { animation-delay: .75s; }
+@keyframes hr-bar { 0% { transform: scaleY(0.15); } 35%, 85% { transform: scaleY(1); } 100% { transform: scaleY(0.15); } }
+.hr__line { stroke: #fff; stroke-width: 2; stroke-dasharray: 460; animation: hr-line 4.5s ease-in-out infinite; filter: drop-shadow(0 0 6px #4da3ff); } .hr__end { fill: #fff; stroke: none; animation: hr-end 4.5s infinite; }
+@keyframes hr-line { 0% { stroke-dashoffset: 460; } 40%, 90% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 460; } } @keyframes hr-end { 0%, 35% { opacity: 0; } 45%, 90% { opacity: 1; } 100% { opacity: 0; } }
+/* 6 insights */
+.hi__grid { stroke: rgba(120, 180, 255, 0.16); } .hi__area { fill: rgba(0, 123, 255, 0.18); stroke: none; } .hi__line { stroke: #6db4ff; stroke-width: 2; stroke-dasharray: 340; animation: hi-line 5s ease-in-out infinite; }
+.hi__dot { fill: #fff; stroke: none; animation: hud-blink 1.4s infinite; } @keyframes hi-line { 0% { stroke-dashoffset: 340; } 45%, 90% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 340; } }
+.hi__r0 { stroke: rgba(120, 180, 255, 0.25); stroke-width: 8; } .hi__r1 { stroke: #3d9bff; stroke-width: 8; stroke-dasharray: 239; animation: hi-r 5s ease-in-out infinite; } @keyframes hi-r { 0% { stroke-dashoffset: 239; } 45%, 90% { stroke-dashoffset: 70; } 100% { stroke-dashoffset: 239; } }
+.hi__mb { fill: rgba(120, 180, 255, 0.18); stroke: none; } .hi__mf { fill: #3d9bff; stroke: none; transform-box: fill-box; transform-origin: left; animation: hi-m 5s ease-in-out infinite; }
+.hi__m1 .hi__mf { animation-delay: .3s; } .hi__m2 .hi__mf { animation-delay: .6s; } @keyframes hi-m { 0% { transform: scaleX(0.1); } 45%, 90% { transform: scaleX(0.78); } 100% { transform: scaleX(0.1); } }
+/* 7 sports */
+@media (max-width: 900px) { .hud { transform: none !important; } }
+@media (prefers-reduced-motion: reduce) { .hud *, .hud { animation: none !important; } }
+.tstep--flip .tstep__text { padding-left: 5vw; }
+.tstep__text { text-shadow: 0 2px 30px rgba(0, 0, 0, 0.7); }
+@media (max-width: 900px) { .tstep--flip .tstep__text { padding-left: 0; } }
+/* the tunnel is always dark (both themes): its own colours, the white logo, a faint blue glow at the far end that swells as we near it */
+.tunnel__stage { --fg: #fff; --fg-soft: #9ba1a9; --bg: #000; --hair: rgba(255, 255, 255, 0.14); color: #fff; background: #000; }
+.tunnel__end .logo-dark { display: none; } .tunnel__end .logo-light { display: block; }
+.tunnel__stage::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(ellipse 22% 28% at 50% 46%, rgba(80, 160, 255, calc(0.1 + var(--lg, 0) * 0.5)), transparent 100%); }
+.tunnel__steps, .tunnel__end, .tunnel__rail { z-index: 2; }
+.tunnel__stage::after { background: linear-gradient(90deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 28%, rgba(0, 0, 0, 0) 72%, rgba(0, 0, 0, 0.5)), radial-gradient(ellipse 95% 95% at 50% 50%, transparent 60%, rgba(0, 0, 0, 0.55) 100%); }
+/* out of the tunnel: the tunnel fades to black, then the white logo and the button */
+.tunnel__exit { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; background: #000; }
+.tunnel__stage.is-out::after { opacity: 0; }
+.tunnel__stage::after { transition: opacity 0.4s; }
+.tunnel__stage.is-out::before { opacity: 0; }
+.tunnel__end { z-index: 3; }
+.tunnel__end .road__cta { color: #fff; }
+.tunnel__stage.is-out .tunnel__rail { opacity: 0; }
+.is-flat .tunnel__exit { display: none; }
+.is-flat .tunnel__end .logo-light { display: block; } .is-flat .tunnel__end .logo-dark { display: none; }
+.is-flat .tunnel__end .road__cta { color: inherit; }
+/* soft edges: the tunnel fades into black and blurs at the top and bottom of the stage, so it never starts with a hard line */
+.tunnel__film { -webkit-mask-image: linear-gradient(transparent 0, #000 24%, #000 80%, transparent 100%), linear-gradient(90deg, rgba(0,0,0,.5), #000 28%, #000 72%, rgba(0,0,0,.5)), radial-gradient(ellipse 95% 95% at 50% 50%, #000 60%, rgba(0,0,0,.45) 100%); mask-image: linear-gradient(transparent 0, #000 24%, #000 80%, transparent 100%), linear-gradient(90deg, rgba(0,0,0,.5), #000 28%, #000 72%, rgba(0,0,0,.5)), radial-gradient(ellipse 95% 95% at 50% 50%, #000 60%, rgba(0,0,0,.45) 100%); -webkit-mask-composite: source-in, source-in; mask-composite: intersect; }
+.tunnel__stage::after { background: none; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); -webkit-mask-image: linear-gradient(#000 0, transparent 26%, transparent 76%, #000 100%); mask-image: linear-gradient(#000 0, transparent 26%, transparent 76%, #000 100%); }
+.hm__dot { fill: #4da3ff; stroke: none; } .hm__mark { fill: #fff; stroke: none; filter: drop-shadow(0 0 5px #4da3ff); }
+.hud__wrap { position: relative; }
+/* Multi-sport: the 3D morphing icon (src/gl/sportIcon.js) */
+.hm__3d { position: absolute; left: 0; top: 0; width: 65.56%; height: 100%; pointer-events: none; }
+.hm__item { opacity: 0.35; transition: opacity 0.5s; } .hm__item.is-on { opacity: 1; }
+.hm__mark { transition: transform 0.7s cubic-bezier(0.6, 0, 0.2, 1); }
+.hm__glow { fill: rgba(0, 123, 255, 0.16); stroke: none; filter: blur(16px); }
+.hm__orbit { stroke: rgba(120, 180, 255, 0.22); stroke-dasharray: 2 7; animation: hm-orbit 24s linear infinite; }
+.hm__shadow { fill: rgba(0, 0, 0, 0.55); stroke: none; filter: blur(5px); }
+@keyframes hm-orbit { to { transform: rotate(360deg); } }
+/* the About globe as it zooms out of the dark after the tunnel (roadmap.js): above the pinned tunnel stage */
+.about__globe.is-zoom { z-index: 6; will-change: transform, opacity, filter; }
+/* Flexible plans: three plan cards in 3D after the client's "Pricing Table" set (tunnelArt.js plans()) */
+.hud__svg--blank { visibility: hidden; }
+.pcards { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 9px; perspective: 900px; }
+.pcard { position: relative; width: 32.5%; height: 84%; transform-style: preserve-3d; transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); cursor: default; }
+.pcard--1 { height: 92%; }
+.pcard--0 { transform: rotateY(16deg) translateZ(-10px); } .pcard--1 { transform: translateZ(14px); } .pcard--2 { transform: rotateY(-16deg) translateZ(-10px); }
+.pcard:hover { transform: translateY(-14px) translateZ(30px); z-index: 2; }
+.pcard__body { position: absolute; inset: 0; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; transform-style: preserve-3d;
+  background: rgba(244, 247, 252, 0.86); -webkit-backdrop-filter: blur(12px) saturate(1.3); backdrop-filter: blur(12px) saturate(1.3);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 18px 34px rgba(0, 0, 0, 0.55), 0 0 26px color-mix(in srgb, var(--c1) 35%, transparent); }
+.pcard__head { position: relative; flex: 0 0 56%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 12px 9px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c1) 92%, #fff), var(--c1) 70%); }
+.pcard__head::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), transparent 45%); pointer-events: none; }
+.pcard__streaks { position: absolute; left: 6%; top: 9%; width: 88%; height: 50%; fill: var(--c2); opacity: 0.55; }
+.pcard__icon { position: relative; width: 54%; height: auto; margin-bottom: 6px; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.18)); }
+.pcard__rule { display: block; width: 100%; height: 2px; border-radius: 1px; background: rgba(255, 255, 255, 0.9); margin-bottom: 6px; }
+.pcard__name { position: relative; font-family: var(--display); font-variation-settings: 'wdth' 70; font-stretch: 70%; font-weight: 800; text-transform: uppercase; font-size: 17px; line-height: 1; color: #fff; white-space: nowrap; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.15); }
+.pcard__foot { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 9px 14px 12px; gap: 7px; }
+.pcard__sub { font: 600 8px/1.2 'Inter', sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #3b4a5e; text-align: center; white-space: nowrap; }
+.pcard__rows { align-self: stretch; display: grid; gap: 6px; }
+.pcard__rows i { display: flex; align-items: center; gap: 6px; height: 5px; } .pcard__rows i::before { content: ''; flex: 0 0 5px; height: 5px; border-radius: 50%; background: var(--c1); }
+.pcard__rows i::after { content: ''; flex: 1; height: 3px; border-radius: 2px; background: #a9b6c8; } .pcard__rows i:nth-child(2)::after { flex: 0 0 62%; } .pcard__rows i:nth-child(3)::after { flex: 0 0 74%; }
+.pcard__btn { margin-top: auto; padding: 4px 14px; border-radius: 999px; background: var(--c1); color: #fff; font: 700 8px/1.3 'Inter', sans-serif; letter-spacing: 0.12em; text-transform: uppercase; box-shadow: 0 4px 10px color-mix(in srgb, var(--c1) 45%, transparent); }
+/* the shine: a bright diagonal band that sweeps across once */
+.pcard__shine { position: absolute; inset: -20% -60%; background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.55) 50%, transparent 60%); transform: translateX(-80%); pointer-events: none; mix-blend-mode: screen; }
+.tstep.is-now .pcard__shine { animation: pc-shine 1.1s var(--d) cubic-bezier(0.4, 0, 0.2, 1) 1 both; }
+.pcard:hover .pcard__shine { animation: pc-shine-h 0.9s 0.1s cubic-bezier(0.4, 0, 0.2, 1) 1 both; }
+.pcard:hover .pcard__body { animation: pc-turn 0.9s cubic-bezier(0.5, 0, 0.2, 1) 1; }
+@keyframes pc-shine { from { transform: translateX(-80%); } to { transform: translateX(80%); } }
+@keyframes pc-shine-h { from { transform: translateX(-80%); } to { transform: translateX(80%); } }
+@keyframes pc-turn { from { transform: rotateY(0); } to { transform: rotateY(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pcard, .pcard:hover { transition: none; } .pcard__shine, .pcard:hover .pcard__body { animation: none !important; } }

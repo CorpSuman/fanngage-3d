@@ -1,186 +1,143 @@
-// Why FanNgage as a roadmap on the ice. The road is built from the stops' layout positions (rebuilt on
-// ScrollTrigger.refresh): it winds between the stops, which alternate left and right (one column on narrow screens).
-// The blue N of the logo rides the road with scroll, hopping as it goes and drawing the trail behind it; each stop
-// appears when the N reaches it. At the end the N lands exactly on the N of the full logo, the logo opens out and
-// "Start the Journey" appears.
-// Perspective: the road, the stops and the logo lie on one plane tilted back like the rink behind them. Every piece
-// projects around the same vanishing point (the road centre, at the middle of the viewport), so they stay aligned.
-// Hovering (or focusing) a stop enlarges it while an ink wash in the page colour hides everything else.
+// Why FanNgage as a walk into a stadium tunnel. The section pins (a tall `.tunnel`, one screenful of scroll per step, with a sticky
+// stage) and the camera moves forward with scroll: arched rings of the tunnel rush past the viewer while a light at the far end
+// grows. Each reason comes out of that light (small, faint, blurred, at the vanishing point), grows to its place and holds on
+// screen (text on one side, graphic on the other, swapping every step), then keeps coming and passes overhead as the next one
+// emerges. The last "step" is the logo and "Start the Journey", the tunnel opening onto the pitch.
+// Depth model: p is the camera position in steps (0..n, eased); for step i, d = p - i is how far it is from us (negative: still ahead
+// in the tunnel). Scale, opacity and blur follow d around the shared vanishing point (the stage centre), with a short hold at d = 0.
+// Paged scrolling (snap.js) stops on each integer p: `roadStops()`.
+// Reduced motion: no pinning, no rings: the steps are a plain list (`.is-flat`).
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { initTunnelGL } from '../gl/tunnelScan.js';
+import { initSportIcon } from '../gl/sportIcon.js';
 
-const NS = 'http://www.w3.org/2000/svg';
-const N_CX = 133.6 / 309; // the N's centre across the full logo (svg units)
+const HOLD = 0.12;      // share of a step the content rests on screen without moving
+const FAR = 5;          // how small it starts: scale = 1 / (1 + FAR * distance)
+const PASS = 2.6;       // how much it grows as it passes overhead
+const EASE_T = 110;     // ms: how loosely the camera follows the scroll
 
-let trig = null, rd = null;
-// the scroll positions where the rider stands on each stop, then at the landing: the paged scrolling (snap.js) stops on each
+const GLOBE_S = 2.8;          // how big the About globe starts as it zooms out of the dark after the tunnel
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+let trig = null, count = 0, total = 0;
+// the scroll positions where each step rests (then the landing): the paged scrolling (snap.js) stops on each
 export function roadStops() {
-  if (!trig || !rd || !rd.len) return [];
-  const at = (l) => trig.start + (l / rd.len) * (trig.end - trig.start);
-  return [...rd.stopAt.map((l) => at(l + 2)), trig.end];
+  if (!trig || !count) return [];
+  return Array.from({ length: count }, (_, k) => trig.start + (k / total) * (trig.end - trig.start));   // each step; the next stop is About (the globe lands there)
 }
 
 export function initRoadmap({ reduced }) {
   const sec = document.querySelector('.why');
-  const road = sec?.querySelector('.road');
-  if (!road) return;
-  const svg = road.querySelector('.road__svg');
-  const bed = svg.querySelector('.road__bed'), lane = svg.querySelector('.road__lane'), trail = svg.querySelector('.road__trail');
-  const nodesG = svg.querySelector('.road__nodes'), rider = svg.querySelector('.road__rider'), shadow = svg.querySelector('.road__shadow');
-  const stops = [...road.querySelectorAll('.stop')];
-  const arts = [...road.querySelectorAll('.stop-art')]; // the 3D infographic shown opposite each stop on hover
-  const end = road.querySelector('.road__end'), logo = road.querySelector('.road__logo');
-  const art = (el, show) => arts[stops.indexOf(el)]?.classList.toggle('is-on', show);
-  stops.forEach((s) => s.setAttribute('tabindex', '0'));
+  const tun = sec?.querySelector('.tunnel');
+  if (!tun) return;
+  const stage = tun.querySelector('.tunnel__stage');
+  const film = tun.querySelector('.tunnel__film');
+  const steps = [...tun.querySelectorAll('.tstep')];
+  const fill = tun.querySelector('.tunnel__rail b');
+  const exit = tun.querySelector('.tunnel__exit');
+  count = steps.length; total = count + 1;   // the walk through the tunnel, then one more screenful: out through the portal, into the dark where the About globe zooms out
 
-  let len = 0, stopAt = [], nodes = [], progress = 0, shown = 0, bounceT = 0, nH = 30, arrived = false;
-  let hot = null, off = () => {};
-
-  // layout position inside the road (ignores transforms, so the tilt and the reveal offsets don't disturb it)
-  const pos = (el) => { let x = 0, y = 0, e = el; while (e && e !== road) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return [x, y]; };
-  // a smooth curve through the points (Catmull-Rom as cubic Beziers)
-  const spline = (pts) => {
-    let d = `M${pts[0][0]} ${pts[0][1]}`;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
-      d += ` C${p1[0] + (p2[0] - p0[0]) / 6} ${p1[1] + (p2[1] - p0[1]) / 6} ${p2[0] - (p3[0] - p1[0]) / 6} ${p2[1] - (p3[1] - p1[1]) / 6} ${p2[0]} ${p2[1]}`;
-    }
-    return d;
-  };
-
-  function build() {
-    const W = road.offsetWidth, H = road.offsetHeight;
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    svg.setAttribute('width', W);
-    svg.setAttribute('height', H);
-    road.style.setProperty('--pcx', `${W / 2}px`);
-    const one = W < 760;
-    const pts = [[one ? 22 : W / 2, 0]];
-    nodes = stops.map((s) => {
-      const [sx, sy] = pos(s), w = s.offsetWidth, h = s.offsetHeight;
-      const left = sx + w / 2 < W / 2;
-      // the stop scales from its inner edge; its perspective is shifted to the shared vanishing point
-      s.style.setProperty('--ex', `${left ? sx + w : sx}px`);
-      s.style.setProperty('--ey', `${sy + h / 2}px`);
-      const x = one ? 22 : W / 2 + (left ? -1 : 1) * Math.min(46, W * 0.03); // the road leans towards each stop
-      return [x, sy + h / 2];
-    });
-    nodes.forEach((n) => pts.push(n));
-    // the road ends under the N of the full logo, where the rider lands
-    const [lx, ly] = pos(logo), lw = logo.offsetWidth, lh = logo.offsetHeight;
-    nH = lh;
-    const [ex, ey] = pos(end);
-    end.style.setProperty('--ex', `${ex + end.offsetWidth / 2}px`);
-    end.style.setProperty('--ey', `${ey + end.offsetHeight / 2}px`);
-    const landing = [lx + lw * N_CX, ly + lh];
-    pts.push([landing[0], landing[1] - lh * 2.2], landing);
-    const d = spline(pts);
-    [bed, lane, trail].forEach((p) => p.setAttribute('d', d));
-    len = trail.getTotalLength();
-    trail.style.strokeDasharray = `${len} ${len}`;
-    // where along the road each stop sits
-    const samples = [];
-    for (let l = 0; l <= len; l += 4) { const p = trail.getPointAtLength(l); samples.push([l, p.x, p.y]); }
-    stopAt = nodes.map(([x, y]) => samples.reduce((b, s) => ((s[1] - x) ** 2 + (s[2] - y) ** 2 < b[1] ? [s[0], (s[1] - x) ** 2 + (s[2] - y) ** 2] : b), [0, Infinity])[0]);
-    nodesG.replaceChildren(...nodes.map(([x, y]) => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', 6); c.setAttribute('class', 'road__node'); return c; }));
-    tilt();
-    draw();
-  }
-
-  // the shared vanishing line follows the middle of the viewport, so whatever is on screen lies on the same tilted plane
-  function tilt() { road.style.setProperty('--py', `${(window.innerHeight * 0.5 - road.getBoundingClientRect().top).toFixed(1)}px`); }
-
-  function draw() {
-    if (!len) return;
-    const l = progress * len;
-    trail.style.strokeDashoffset = len - l;
-    const p = trail.getPointAtLength(l), q = trail.getPointAtLength(Math.min(len, l + 6));
-    const landing = Math.max(0, 1 - (len - l) / 140); // the hops die away as it comes in to land
-    const hop = reduced ? 0 : (Math.abs(Math.sin((l / 120) * Math.PI)) * 30 + Math.abs(Math.sin(bounceT * 3.2)) * 8) * (1 - landing);
-    const squash = reduced ? 1 : 1 - Math.max(0, 0.2 - hop / 60);
-    const lean = landing >= 1 ? 0 : Math.max(-14, Math.min(14, Math.atan2(q.x - p.x, 6) * 20)) * (1 - landing); // leans into the bends
-    const s = nH / 60; // the mark is 60 units tall; it rides at the size of the logo's N
-    rider.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - hop).toFixed(1)}) rotate(${lean.toFixed(1)}) scale(${(s * (2 - squash)).toFixed(4)} ${(s * squash).toFixed(4)}) translate(-54 -60)`);
-    shadow.setAttribute('cx', p.x);
-    shadow.setAttribute('cy', p.y + 2);
-    shadow.style.opacity = ((0.45 - hop / 110) * (1 - landing)).toFixed(3);
-    shadow.setAttribute('rx', (14 - hop / 6).toFixed(1));
-    let n = 0;
-    stopAt.forEach((st, i) => { if (l >= st - 30) n = i + 1; });
-    if (n !== shown) {
-      shown = n;
-      stops.forEach((st, i) => st.classList.toggle('is-reached', i < n));
-      nodesG.querySelectorAll('.road__node').forEach((c, i) => c.classList.toggle('is-reached', i < n));
-      if (hot && !hot.classList.contains('is-reached')) off(hot); // the hovered stop went back under the rider
-    }
-    // the landing: the N settles into the logo, which opens out around it, then the button rises
-    const now = progress > 0.995;
-    if (now !== arrived) { arrived = now; road.classList.toggle('is-arrived', arrived); }
-  }
-
-  trig = ScrollTrigger.create({
-    trigger: road, start: 'top 62%',
-    end: () => `top+=${pos(logo)[1] + logo.offsetHeight} 55%`, // lands when the logo is near the middle of the screen
-    scrub: reduced ? true : 0.8,
-    onUpdate: (st) => { progress = st.progress; draw(); },
-  });
-  rd = { get len() { return len; }, get stopAt() { return stopAt; } };
-  ScrollTrigger.addEventListener('refresh', build);
-  build();
-  gsap.ticker.add((t, dt) => {
-    tilt(); // every frame: a stale vanishing line would throw the tilted pieces out of place (cheap: one rect read)
-    const r = road.getBoundingClientRect();
-    if (reduced || r.bottom < -200 || r.top > window.innerHeight + 200) return;
-    bounceT += dt / 1000;
-    draw();
-  });
-
-  // the stadium pitch picture behind: faded, drifting in perspective through the section (parallax)
+  // the bg picture keeps its slow perspective drift
   const bg = sec.querySelector('.why__bg-img');
   if (bg && !reduced) {
     gsap.fromTo(bg, { z: -120, yPercent: 3, rotateX: 3 }, { z: 60, yPercent: -3, rotateX: -1.5, ease: 'none',
       scrollTrigger: { trigger: sec, start: 'top bottom', end: 'bottom top', scrub: 1 } });
   }
+  if (reduced) { tun.classList.add('is-flat'); count = 0; return; }
+  initSportIcon(false);              // the Multi-sport display's 3D morphing icon (src/gl/sportIcon.js)
 
-  // the ink wash: a soft-edged circle in the page colour grows from the hovered stop and hides the rest
-  const wash = sec.querySelector('.why__wash');
-  if (!wash) return;
-  const ink = { r: 0, o: 0 };
-  const paint = () => { wash.style.setProperty('--wr', `${ink.r.toFixed(1)}px`); wash.style.opacity = ink.o.toFixed(3); };
-  let tw;
-  const centre = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-  const place = (el) => { const [x, y] = centre(el); wash.style.setProperty('--wx', `${x}px`); wash.style.setProperty('--wy', `${y}px`); };
-  const maxR = () => Math.hypot(window.innerWidth, window.innerHeight) * 1.25;
-  const on = (el) => {
-    stops.forEach((s) => { if (s !== el) { s.classList.remove('is-hot'); art(s, false); } });
-    if (!el.classList.contains('is-reached')) { if (hot) off(hot); return; }
-    hot = el;
-    el.classList.add('is-hot');
-    art(el, true);
-    place(el);
-    tw?.kill();
-    tw = gsap.to(ink, { r: maxR(), o: 1, duration: reduced ? 0.01 : 1.2, ease: 'power3.out', onUpdate: paint });
+  // each moving piece: a text block and a graphic per step, then the end. They scale about the stage centre (the vanishing point):
+  // their transform-origin is the stage centre in their own coordinates
+  const pieces = [];
+  steps.forEach((li, i) => pieces.push({ li, i, parts: [{ el: li.querySelector('.tstep__text'), lead: 0 }, { el: li.querySelector('.tstep__art'), lead: 0.1 }] }));
+
+  // the tunnel itself: the Blender model drawn live (src/gl/tunnelScan.js); no WebGL: the page's black stands in
+  const gl = initTunnelGL(film);
+  let target = 0, p = -1, W = 0, H = 0, last = -9;
+  function build() {
+    W = stage.offsetWidth; H = stage.offsetHeight;
+    gl?.resize(W, H);
+    pieces.forEach(({ li, parts }) => parts.forEach((pt) => {
+      let x = 0, y = 0, e = pt.el;
+      while (e && e !== li) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; }
+      pt.el.style.transformOrigin = `${W / 2 - x}px ${H / 2 - y}px`;
+    }));
+    last = -9; render(p < 0 ? 0 : p);
+  }
+
+  function render(pos) {
+    if (Math.abs(pos - last) < 0.0004) return;
+    last = pos;
+    stage.style.setProperty('--lg', clamp(pos / count, 0, 1).toFixed(3));
+    fill.style.transform = `scaleX(${clamp(pos / total, 0, 1).toFixed(4)})`;
+    // out of the tunnel: the stage fades to black (the About globe zooms out of it, below)
+    const fl = sm(count + 0.15, count + 0.55, pos);
+    exit.style.opacity = fl.toFixed(3);
+    stage.classList.toggle('is-out', fl > 0.5);
+
+    pieces.forEach(({ li, i, parts }) => {
+      let any = false;
+      parts.forEach(({ el, lead }) => {
+        const d = pos - i + lead;
+        const e = d < 0 ? Math.min(0, d + HOLD) / (1 - HOLD) : Math.max(0, d - HOLD) / (1 - HOLD); // -1..0 ahead, 0..1 passing
+        let s, o, b;
+        if (e < 0) { s = 1 / (1 + FAR * -e); o = sm(-0.8, -0.08, e); b = 9 * -e; }
+        else { s = 1 + PASS * Math.pow(e, 1.35); o = 1 - sm(0.12, 0.7, e); b = 12 * e; }
+        const on = o > 0.01;
+        any = any || on;
+        el.style.opacity = o.toFixed(3);
+        el.style.transform = `scale(${s.toFixed(4)})`;
+        el.style.filter = b > 0.25 ? `blur(${b.toFixed(1)}px)` : '';
+      });
+      li.style.visibility = any ? 'visible' : 'hidden';
+      li.classList.toggle('is-now', Math.abs(pos - i) < 0.5);
+    });
+  }
+
+  trig = ScrollTrigger.create({
+    trigger: tun, start: 'top top', end: 'bottom bottom', scrub: true,
+    onUpdate: (st) => { target = st.progress * total; if (p < 0) { p = target; } },
+  });
+  ScrollTrigger.addEventListener('refresh', build);
+  p = target = trig.progress * total;
+  build();
+  // the camera follows the scroll loosely, so each glide into the tunnel feels like moving, not stepping
+  gsap.ticker.add((t, dt) => {
+    const r = tun.getBoundingClientRect();
+    if (r.bottom < -200 || r.top > window.innerHeight + 200) return;
+    p += (target - p) * (1 - Math.exp(-dt / EASE_T));
+    if (Math.abs(target - p) < 0.0003) p = target;
+    render(p);
+    gl?.frame(p <= count ? p / count : 1 + (p - count), t, dt / 1000, false, p);
+  });
+
+  // out of the tunnel, the About globe zooms out into its place: from the middle of the screen, big, dim and soft (as if we came out
+  // right up against it) down to its own spot in the About grid, arriving at About's first stop. Its layout box never moves: only a
+  // transform, so the globe (cobe) and the page are untouched once it lands.
+  const globe = document.querySelector('.about__globe'), about = document.querySelector('#about-us');
+  if (!globe || !about) return;
+  let s0 = 0, s1 = 1, gx = 0, gy = 0, lastY = -1;
+  const docTop = (el) => { let y = 0, x = 0; for (let e = el; e; e = e.offsetParent) { y += e.offsetTop; x += e.offsetLeft; } return [x, y]; };
+  const measure = () => {
+    const vh = window.innerHeight, L = trig.end - trig.start;
+    s0 = trig.start + ((count + 0.2) / total) * L;
+    const at = docTop(about)[1], ah = about.offsetHeight;
+    s1 = at + (ah <= 1.25 * vh ? Math.max(0, (ah - vh) / 2) : 0);         // About's first stop (as snap.js works it out)
+    const [x, y] = docTop(globe); gx = x + globe.offsetWidth / 2; gy = y + globe.offsetHeight / 2;
+    lastY = -1;
   };
-  off = (el) => {
-    if (hot !== el) return;
-    hot = null;
-    el.classList.remove('is-hot');
-    art(el, false);
-    tw?.kill();
-    tw = gsap.to(ink, { r: 0, o: 0, duration: reduced ? 0.01 : 0.8, ease: 'power2.inOut', onUpdate: paint });
-  };
-  // scrolling away while hovering: wash back once the pointer is no longer over the hot stop
-  let px = -1, py = -1;
-  window.addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; }, { passive: true });
-  window.addEventListener('scroll', () => {
-    if (!hot || document.activeElement === hot) return;
-    const r = hot.getBoundingClientRect();
-    if (px < r.left || px > r.right || py < r.top || py > r.bottom) off(hot);
-  }, { passive: true });
-  stops.forEach((s) => {
-    s.addEventListener('pointerenter', () => on(s));
-    s.addEventListener('pointerleave', () => off(s));
-    s.addEventListener('focus', () => on(s));
-    s.addEventListener('blur', () => off(s));
+  ScrollTrigger.addEventListener('refresh', measure); measure();
+  gsap.ticker.add(() => {
+    const y = window.scrollY; if (y === lastY) return; lastY = y;
+    const e = clamp((y - s0) / Math.max(1, s1 - s0), 0, 1);
+    if (e >= 1 || y < s0 - 10) { globe.style.transform = globe.style.opacity = globe.style.filter = ''; globe.classList.remove('is-zoom'); return; }
+    const k = 1 - Math.pow(1 - e, 2.2), kp = sm(0.35, 1, e);           // it shrinks from the start; it stays in the middle, then glides to its place
+    const dx = window.innerWidth / 2 - gx, dy = y + window.innerHeight / 2 - gy;
+    globe.classList.add('is-zoom');
+    globe.style.transform = `translate(${(dx * (1 - kp)).toFixed(1)}px, ${(dy * (1 - kp)).toFixed(1)}px) scale(${(GLOBE_S + (1 - GLOBE_S) * k).toFixed(4)})`;
+    globe.style.opacity = sm(0, 0.3, e).toFixed(3);
+    globe.style.filter = k < 0.97 ? `blur(${((1 - k) * 8).toFixed(1)}px)` : '';
   });
 }

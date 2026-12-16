@@ -5,7 +5,7 @@ import {
   CHAPTERS, NAV, CTA, HERO, CHALLENGES, SOLUTIONS, PLATFORM, FEATURES, REVENUE, WHY, ABOUT, CONTACT, FOOTER, HEADINGS,
 } from '../content/content.js';
 import { challengeGraphic, motionIcon, uiIcon } from './infographics.js';
-import { roadArt } from './roadArt.js';
+import { tunnelArt } from './tunnelArt.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ROOT_ICONS = ["<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 9a2 2 0 0 0 0 4v3h18v-3a2 2 0 0 0 0-4V6H3z\" transform=\"translate(0 1)\"/><path d=\"M14 7v10\" stroke-dasharray=\"1.5 2\"/></svg>","<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"2.5\"/><path d=\"M11 18.5h2\"/></svg>","<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 11l11-5v12L3 13z\"/><path d=\"M14 9.5a3 3 0 0 1 0 5M6 14l1.5 5.5\"/></svg>","<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 3l-5 3 2.5 3L8 8v12h8V8l2.5 1L21 6l-5-3a4 4 0 0 1-8 0z\"/></svg>","<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M8 20h8M12 16v4\"/></svg>","<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z\"/></svg>","<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18\"/></svg>","<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 20V10M10 20V4M16 20v-7M22 20H2\"/></svg>"];
@@ -391,34 +391,31 @@ export function buildPage(root) {
       </div>
     </section>
 
-    <!-- Why FanNgage: a roadmap on the ice. The blue N travels the road with scroll and each stop appears as it
-         reaches it; at the end the N lands in the full logo and "Start the Journey" appears. The road lies in
-         perspective over the stadium pitch picture behind it. Hovering a stop enlarges it and an ink wash hides the rest (src/scroll/roadmap.js) -->
+    <!-- Why FanNgage: a stadium tunnel. The section pins and the camera walks into the tunnel with scroll: a Blender-rendered
+         stadium tunnel plays under the scroll (public/why/tunnel), and each reason comes out of the light at its far end, holds on screen (text one side, graphic the
+         other, swapping every step), then passes overhead as the next one emerges. The end opens onto the logo
+         and "Start the Journey" (src/scroll/roadmap.js) -->
     <section id="feature-services" class="chapter why">
       <div class="why__bg" aria-hidden="true"><div class="why__bg-pin"><img class="why__bg-img" src="/why/stadium-pitch.webp" alt="" loading="lazy" decoding="async" /></div></div>
       ${opener('feature-services', HEADINGS.why, `${WHY.subline} ${WHY.intro}.`, { max: 14 })}
-      <div class="road">
-        <svg class="road__svg" aria-hidden="true">
-          <path class="road__bed"/><path class="road__lane"/><path class="road__trail"/>
-          <g class="road__nodes"></g>
-          <ellipse class="road__shadow" rx="12" ry="4"/>
-          <g class="road__rider"><path d="M43.433 60H15.6949L23.8088 33.3187L9.15527 22.6665H54.7872L43.433 60Z"/><path d="M87.3324 0C100.703 0 110.268 12.9938 106.359 25.848L95.9715 60H68.2342L78.7083 25.56C79.7505 22.1325 77.1991 18.6667 73.6337 18.6667H27.4646L0 0H87.3324Z"/></g>
-        </svg>
-        <ol class="road__stops">
-          ${WHY.items.map((it, i) => `
-            <li class="stop${i % 2 ? ' stop--right' : ''}" style="--row:${i + 1}">
-              <span class="row__no">${pad(i + 1)}</span>
-              <h3>${esc(it.title)}</h3>
-              <p>${esc(it.text)}</p>
-            </li>
-            <li class="stop-art${i % 2 ? ' stop-art--left' : ''}" style="--row:${i + 1}" data-art="${i}" aria-hidden="true">${roadArt(i)}</li>`).join('')}
-        </ol>
-        <div class="road__end">
-          <div class="road__logo"><img class="logo-light" src="/brand/fanngage-logo-white.svg" alt="FanNgage" width="309" height="28" /><img class="logo-dark" src="/brand/fanngage-logo-dark.svg" alt="" width="309" height="28" /></div>
-          <a class="btn road__cta" href="${CTA.href}" data-cursor="Let's go">${esc(WHY.journey)}<span class="btn__arrow">→</span></a>
+      <div class="tunnel" style="--n:${WHY.items.length + 1}">
+        <div class="tunnel__stage">
+          <canvas class="tunnel__film" aria-hidden="true"></canvas>
+          <div class="tunnel__exit" aria-hidden="true"></div>
+          <ol class="tunnel__steps">
+            ${WHY.items.map((it, i) => `
+            <li class="tstep${i % 2 ? ' tstep--flip' : ''}" data-i="${i}">
+              <div class="tstep__text">
+                <span class="tstep__no">${pad(i + 1)}<em> / ${pad(WHY.items.length)}</em></span>
+                <h3>${esc(it.title)}</h3>
+                <p>${esc(it.text)}</p>
+              </div>
+              <div class="tstep__art" aria-hidden="true"><div class="tstep__artbox">${tunnelArt(i)}</div></div>
+            </li>`).join('')}
+          </ol>
+          <div class="tunnel__rail" aria-hidden="true"><b></b></div>
         </div>
       </div>
-      <div class="why__wash" aria-hidden="true"></div>
     </section>
 
     <!-- One community -->
