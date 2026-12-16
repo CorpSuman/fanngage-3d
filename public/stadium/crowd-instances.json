@@ -1,0 +1,19 @@
+{
+  "count": 27390,
+  "stride": 8,
+  "layout": [
+    "x",
+    "y",
+    "z",
+    "yaw",
+    "scale",
+    "r",
+    "g",
+    "b"
+  ],
+  "space": "glTF / three.js (Y up, metres), same origin as stadium-field.glb",
+  "yaw": "radians around Y (Blender Z)",
+  "colour": "linear RGB (crowd_col attribute)",
+  "mesh": "crowd-person.glb",
+  "source": "rft ball.blend, SM_Crowd geometry-nodes instances"
+}

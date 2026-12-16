@@ -1,0 +1,26 @@
+{
+ "count": 1120,
+ "stride": 7,
+ "fields": [
+  "x",
+  "y",
+  "z",
+  "yaw",
+  "scale",
+  "variant",
+  "lod"
+ ],
+ "variants": [
+  "fan_0_spanish",
+  "fan_1",
+  "fan_2",
+  "fan_3",
+  "fan_4"
+ ],
+ "lods": [
+  "near",
+  "mid",
+  "far"
+ ],
+ "note": "mesh names: <lod>_<variant>"
+}

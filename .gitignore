@@ -1,0 +1,5 @@
+node_modules
+dist
+blender/source/_bake
+blender/source/assets
+share
