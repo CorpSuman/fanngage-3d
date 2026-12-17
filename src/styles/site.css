@@ -319,6 +319,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* ---------- platform (pass-by) ---------- */
 .platform { padding-bottom: 18vh; }
+@media (min-width: 901px) { .platform { padding-bottom: 5vh; } }   /* desktop: the dashboard sits lower (.dash margin-top), the section keeps its height, so its scroll stop is unchanged */
 .frame { position: relative; width: min(1120px, 100%, calc((100vh - 230px) * 1.6)); margin: 0 auto; padding: 20px; }
 .crop { position: absolute; width: 18px; height: 18px; border-color: var(--fg); opacity: 0.5; }
 .crop.tl { left: 0; top: 0; border-left: 1px solid; border-top: 1px solid; }
@@ -799,7 +800,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* Revenue 03, Sponsorships: the stadium's pitchside boards with the sponsors' banners looping along them
    (src/gl/sponsorBoards.js draws into .spons__stage). Without WebGL the banners show as a plain row */
 .spons { position: relative; }
-.spons__stage { position: relative; height: 62vh; min-height: 260px; margin: 0 calc(-1 * var(--m)); overflow: hidden; touch-action: pan-y; }
+.spons__stage { position: relative; height: 62vh; min-height: 260px; margin: 0 calc(-1 * var(--m)); overflow: visible; touch-action: pan-y; }   /* (visible: a forward's card rises above the stage) */
 .spons__hint { position: absolute; left: 50%; bottom: 1.5%; translate: -50% 0; margin: 0; font: 500 11px/1 var(--text); letter-spacing: 0.16em;
   text-transform: uppercase; color: var(--fg-soft); opacity: 0.7; transition: opacity 0.5s; pointer-events: none; white-space: nowrap; }
 .spons.is-touched .spons__hint { opacity: 0; }
@@ -825,7 +826,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* Revenue 05, Digital Channels: the fantasy pitch in 3D (src/gl/fantasyPitch.js draws into .fantasy__stage). Without WebGL: hidden */
 .fantasy { position: relative; }
-.fantasy__stage { position: relative; height: 64vh; min-height: 280px; margin: 0 calc(-1 * var(--m)); overflow: hidden; touch-action: pan-y; }
+.fantasy__stage { position: relative; height: 64vh; min-height: 280px; margin: 0 calc(-1 * var(--m)); overflow: visible; touch-action: pan-y; }
 .fantasy__hint { position: absolute; left: 50%; bottom: 1.5%; translate: -50% 0; margin: 0; font: 500 11px/1 var(--text); letter-spacing: 0.16em;
   text-transform: uppercase; color: var(--fg-soft); opacity: 0.8; transition: opacity 0.6s; pointer-events: none; }
 .fantasy.is-touched .fantasy__hint { opacity: 0; }
@@ -836,7 +837,7 @@ html.no-webgl .fantasy__stage { display: none; }
 .fantasy__line circle { fill: var(--blue); opacity: 0; transition: opacity 0.25s; }
 .fantasy__card { position: absolute; left: 0; top: 0; min-width: 190px; padding: 14px 16px 12px; border-radius: 14px; pointer-events: none;
   background: rgba(6, 12, 28, 0.86); border: 1px solid rgba(0, 123, 255, 0.55); box-shadow: 0 12px 40px rgba(0, 40, 120, 0.35);
-  backdrop-filter: blur(8px); color: #fff; opacity: 0; scale: 0.92; transition: opacity 0.25s, scale 0.3s cubic-bezier(.2,.8,.2,1.2); }
+  backdrop-filter: blur(8px); color: #fff; opacity: 0; scale: 0.92; transform-origin: 50% 100%; transition: opacity 0.25s, scale 0.3s cubic-bezier(.2,.8,.2,1.2); }
 .fantasy__card.is-on, .fantasy__stage.is-card .fantasy__line line, .fantasy__stage.is-card .fantasy__line circle { opacity: 1; }
 .fantasy__card.is-on { scale: 1; }
 .fantasy__card b { display: block; font: 800 22px/1 var(--display); font-stretch: 62%; text-transform: uppercase; letter-spacing: 0.01em; }
@@ -864,6 +865,7 @@ html.no-webgl .fantasy__stage { display: none; }
    Sized in em from the figure's width (1em = width / 62), so it scales as one picture. Colours after the Back Office
    Figma: white panels, Ngage Blue rail and buttons, soft blue-grey lines. */
 .dash { position: relative; width: min(1060px, 94vw, calc((100vh - 200px) * 1.5)); margin: 4vh auto 0; container-type: inline-size; perspective: 2200px; aspect-ratio: 16 / 10.4; }
+@media (min-width: 901px) { .dash { margin-top: 17vh; } }   /* lowered so the dashboard and its button sit in the middle of the screen at the section's last stop */
 .dash__tilt { position: absolute; inset: 6% 9% 8% 6%; transform-style: preserve-3d; font-size: calc(100cqw / 62); transform: rotateX(16deg) rotateY(-20deg) rotateZ(7deg); will-change: transform; }
 .dash__shadow { position: absolute; left: 8%; right: 0; bottom: -14%; height: 26%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), transparent); transform: translateZ(-120px) rotateX(70deg); filter: blur(10px); }
 .dash__panel { position: absolute; inset: 0; display: grid; grid-template-columns: 3.4em 10em 1fr; border-radius: 1.6em; overflow: hidden; background: #f6f8fc; color: #0f1b33; box-shadow: 0 2em 5em -1.5em rgba(0, 40, 120, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.6) inset; font-family: var(--text); }
@@ -1257,13 +1259,15 @@ html.no-webgl .galaxy__stage { display: none; }
 .tstep { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; align-items: center; column-gap: 4vw; padding: 13vh var(--m) 9vh; pointer-events: none; }
 .tstep.is-now { pointer-events: auto; }
 .tstep__text { grid-column: 1; grid-row: 1; justify-self: start; max-width: 520px; will-change: transform, opacity; }
-.tstep__art { grid-column: 2; grid-row: 1; justify-self: center; position: relative; width: 420px; height: 380px; will-change: transform, opacity; }
+.tstep__art { grid-column: 2; grid-row: 1; justify-self: center; position: relative; width: 420px; height: 380px; }   /* no will-change: a layer kept from its small, far-off scale stayed soft when it arrived */
 .tstep__artbox { position: absolute; inset: 0; transform: scale(1.1); }
 .tstep--flip .tstep__text { grid-column: 2; justify-self: start; }
 .tstep--flip .tstep__art { grid-column: 1; }
 .tstep__no { display: flex; align-items: center; gap: 14px; font-family: var(--display); font-variation-settings: 'wdth' 70; font-stretch: 70%; font-weight: 700; font-size: 15px; letter-spacing: 0.14em; color: var(--accent); }
 .tstep__no::before { content: ''; width: 46px; height: 2px; background: var(--blue); box-shadow: 0 0 10px rgba(0, 123, 255, 0.8); }
 .tstep__no em { font-style: normal; color: var(--fg-soft); }
+.tstep h3 em { font-style: normal; color: var(--accent); }
+.tstep--wide h3 em { white-space: nowrap; } @media (min-width: 901px) { .tstep--wide .tstep__text { max-width: 640px; } }   /* a long first word (Multi-Sport) stays on one line: that step's text a little wider */   /* the first word of each reason in blue */
 .tstep h3 { font-family: var(--display); font-variation-settings: 'wdth' 62; font-stretch: 62%; font-weight: 800; text-transform: uppercase;
   font-size: clamp(52px, 7.4vw, 124px); line-height: 0.88; letter-spacing: -0.01em; margin: 20px 0 22px; text-wrap: balance; }
 .tstep p { color: var(--fg-soft); font-size: clamp(16px, 1.3vw, 21px); line-height: 1.5; max-width: 30ch; margin: 0; }
@@ -1318,35 +1322,49 @@ html.no-webgl .galaxy__stage { display: none; }
 @keyframes hud-blink { 50% { opacity: 0.35; } }
 /* 1 plans: the highlight walks across the cards */
 /* 2 support */
-.hs__row { fill: rgba(255, 255, 255, 0.03); stroke: rgba(120, 180, 255, 0.3); } .hs__ln { stroke: rgba(160, 200, 255, 0.4); }
-.hs__dot { fill: rgba(160, 200, 255, 0.25); stroke: none; animation: hs-dot 6s infinite; } .hs__ok { stroke: #6db4ff; opacity: 0; animation: hs-ok 6s infinite; }
-.hs1 .hs__dot, .hs1 .hs__ok { animation-delay: 1.2s; } .hs2 .hs__dot, .hs2 .hs__ok { animation-delay: 2.4s; } .hs3 .hs__dot, .hs3 .hs__ok { animation-delay: 3.6s; }
-@keyframes hs-dot { 0%, 15% { fill: rgba(160, 200, 255, 0.25); } 25%, 90% { fill: #3d9bff; } 100% { fill: rgba(160, 200, 255, 0.25); } }
-@keyframes hs-ok { 0%, 15% { opacity: 0; } 25%, 90% { opacity: 1; } 100% { opacity: 0; } }
-.hs__radar circle, .hs__radar path { stroke: rgba(120, 180, 255, 0.35); fill: none; } .hs__sweep { fill: rgba(0, 123, 255, 0.3) !important; stroke: none !important; transform-origin: 278px 96px; animation: hs-sweep 4s linear infinite; }
-.hs__ping { fill: #6db4ff !important; stroke: none !important; animation: hud-blink 1.6s infinite; }
-@keyframes hs-sweep { to { transform: rotate(360deg); } }
-.hs__rel { stroke: rgba(120, 180, 255, 0.3); } .hs__rd { fill: #050a16; stroke: #4da3ff; animation: hs-rd 6s infinite; }
-.hs__rd:nth-of-type(2) { animation-delay: 0.5s; } .hs__rd:nth-of-type(3) { animation-delay: 1s; } .hs__rd:nth-of-type(4) { animation-delay: 1.5s; } .hs__rd:nth-of-type(5) { animation-delay: 2s; } .hs__rd:nth-of-type(6) { animation-delay: 2.5s; }
-@keyframes hs-rd { 0%, 40% { fill: #050a16; } 50%, 100% { fill: #3d9bff; } }
+/* Ongoing support: the solid isometric hub (tunnelArt.js `support()`) */
+.hud__svg--solid { stroke: none; }
+.hsp__node { animation: hsp-node 2.8s var(--d) ease-in-out infinite; }
+@keyframes hsp-node { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+.hsp__line { stroke-dasharray: 3 4; animation: hsp-dash 1.2s linear infinite; }
+@keyframes hsp-dash { to { stroke-dashoffset: -14; } }
+.hsp__bub { animation: hsp-bob 3.2s calc(var(--i) * -0.8s) ease-in-out infinite; }
+@keyframes hsp-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.hsp__glow { animation: hsp-glow 2.6s calc(var(--i) * -0.6s) ease-in-out infinite; }
+@keyframes hsp-glow { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.7; } }
+.hsp__ty { animation: hsp-ty 1.2s ease-in-out infinite; } .hsp__ty:nth-child(2) { animation-delay: 0.2s; } .hsp__ty:nth-child(3) { animation-delay: 0.4s; }
+@keyframes hsp-ty { 0%, 100% { opacity: 0.35; } 40% { opacity: 1; } }
+.hsp__core { filter: blur(3px); animation: hsp-glow 2.4s ease-in-out infinite; }
 /* 3 branding */
-.hb__s { stroke: rgba(255, 255, 255, 0.25); animation: hb-s 5s infinite; transform-box: fill-box; transform-origin: center; } .hb__s1 { animation-delay: .4s; } .hb__s2 { animation-delay: .8s; } .hb__s3 { animation-delay: 1.2s; } .hb__s4 { animation-delay: 1.6s; }
-@keyframes hb-s { 0%, 30%, 100% { transform: none; } 10% { transform: translateY(-6px) scale(1.06); } }
-.hb__crest { fill: rgba(0, 123, 255, 0.12); stroke: rgba(120, 180, 255, 0.5); } .hb__n path { fill: #3d9bff; stroke: none; filter: drop-shadow(0 0 8px rgba(0, 123, 255, 0.9)); }
+.hb__s { stroke: rgba(255, 255, 255, 0); stroke-width: 3; animation: hb-s 5s infinite; transform-box: fill-box; transform-origin: center; } .hb__s1 { animation-delay: 1s; } .hb__s2 { animation-delay: 2s; } .hb__s3 { animation-delay: 3s; } .hb__s4 { animation-delay: 4s; }
+@keyframes hb-s { 0%, 22%, 100% { transform: none; stroke: rgba(255, 255, 255, 0); } 5%, 17% { transform: translateY(-6px) scale(1.06); stroke: #fff; } }   /* each swatch picked in turn, 1 s each */
+.hb__crest { fill: rgba(0, 123, 255, 0.12); stroke: rgba(120, 180, 255, 0.5); animation: hb-crest 5s infinite; }
+.hb__n path { fill: #007bff; stroke: none; animation: hb-n 5s infinite; }   /* the N takes the picked colour */
+@keyframes hb-n { 0%, 17% { fill: #007bff; filter: drop-shadow(0 0 8px rgba(0, 123, 255, 0.9)); } 22%, 37% { fill: #22c55e; filter: drop-shadow(0 0 8px rgba(34, 197, 94, 0.9)); } 42%, 57% { fill: #facc15; filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.9)); }
+  62%, 77% { fill: #f97316; filter: drop-shadow(0 0 8px rgba(249, 115, 22, 0.9)); } 82%, 97% { fill: #d946ef; filter: drop-shadow(0 0 8px rgba(217, 70, 239, 0.9)); } 100% { fill: #007bff; filter: drop-shadow(0 0 8px rgba(0, 123, 255, 0.9)); } }
+@keyframes hb-crest { 0%, 17%, 100% { fill: rgba(0, 123, 255, 0.12); } 22%, 37% { fill: rgba(34, 197, 94, 0.12); } 42%, 57% { fill: rgba(250, 204, 21, 0.1); } 62%, 77% { fill: rgba(249, 115, 22, 0.12); } 82%, 97% { fill: rgba(217, 70, 239, 0.12); } }
 .hb__aa { font: 800 64px 'Archivo', sans-serif; fill: #fff; stroke: none; font-stretch: 70%; } .hb__ln { stroke: rgba(160, 200, 255, 0.35); }
 .hb__tg { fill: rgba(0, 123, 255, 0.3); stroke: #4da3ff; } .hb__tk { fill: #fff; stroke: none; animation: hb-tk 3s ease-in-out infinite alternate; } @keyframes hb-tk { to { transform: translateX(30px); } }
 /* 4 pitch */
-.hx__f { fill: rgba(0, 123, 255, 0.06); stroke: rgba(120, 180, 255, 0.45); } .hx__l { stroke: rgba(120, 180, 255, 0.3); fill: none; }
-.hx__pass { stroke: #4da3ff; stroke-dasharray: 3 7; opacity: 0.8; animation: hx-dash 1.4s linear infinite; } @keyframes hx-dash { to { stroke-dashoffset: -20; } }
-.hx__p { fill: #06101f; stroke: #6db4ff; stroke-width: 2; animation: hx-p 3.2s ease-in-out infinite; animation-delay: var(--d); } @keyframes hx-p { 50% { fill: #3d9bff; } }
-.hx__ball { fill: #fff; stroke: none; filter: drop-shadow(0 0 6px #fff); animation: hx-ball 4.4s ease-in-out infinite; }
-@keyframes hx-ball { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(60px, -30px); } 40% { transform: translate(150px, 0); } 60% { transform: translate(240px, 0); } 80% { transform: translate(240px, -65px); } }
+/* Sports expertise: one morphing pitch, driven by src/ui/sportPitch.js */
+.hx__name { font: 800 22px 'Archivo', sans-serif; font-stretch: 70%; letter-spacing: 0.04em; fill: #4da3ff; }
+.hx__mk { fill: none; stroke: rgba(170, 210, 255, 0.45); stroke-width: 1; }
+.hx__wire { fill: none; stroke: #7cc4ff; stroke-width: 1.6; stroke-linejoin: round; filter: drop-shadow(0 0 3px #2f8dff); }
+.hx__hoop { fill: none; stroke: #ff8a2a; stroke-width: 1.6; }
+.hxp__sh { fill: rgba(0, 10, 30, 0.45); }
 /* 5 revenue */
-.hr__grid { stroke: rgba(120, 180, 255, 0.18); } .hr__bar { fill: rgba(0, 123, 255, 0.35); stroke: #4da3ff; transform-box: fill-box; transform-origin: bottom; animation: hr-bar 4.5s ease-in-out infinite; }
-.hr1 .hr__bar { animation-delay: .25s; } .hr2 .hr__bar { animation-delay: .5s; } .hr3 .hr__bar { animation-delay: .75s; }
-@keyframes hr-bar { 0% { transform: scaleY(0.15); } 35%, 85% { transform: scaleY(1); } 100% { transform: scaleY(0.15); } }
-.hr__line { stroke: #fff; stroke-width: 2; stroke-dasharray: 460; animation: hr-line 4.5s ease-in-out infinite; filter: drop-shadow(0 0 6px #4da3ff); } .hr__end { fill: #fff; stroke: none; animation: hr-end 4.5s infinite; }
-@keyframes hr-line { 0% { stroke-dashoffset: 460; } 40%, 90% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 460; } } @keyframes hr-end { 0%, 35% { opacity: 0; } 45%, 90% { opacity: 1; } 100% { opacity: 0; } }
+/* Revenue-driven: the isometric growth desk (tunnelArt.js `revenue()`) */
+.hrv__grid { fill: none; stroke: rgba(120, 180, 255, 0.12); stroke-width: 1; }
+.hrv__node { fill: #4da3ff; animation: hsp-node 2.8s var(--d) ease-in-out infinite; }
+.hrv__card { animation: hsp-bob 3.6s ease-in-out infinite; }
+.hrv__donut { stroke-dasharray: 1 1; animation: hrv-donut 6s var(--d) ease-in-out infinite; }
+@keyframes hrv-donut { 0%, 10% { stroke-dashoffset: 1; } 55%, 85% { stroke-dashoffset: 0.3; } 100% { stroke-dashoffset: 1; } }
+.hrv__key { fill: #4d7fd6; animation: hrv-key 3s var(--d) steps(1) infinite; } @keyframes hrv-key { 0%, 85% { fill: #4d7fd6; } 86%, 100% { fill: #fff; } }
+.hrv__shaft { fill: none; stroke-width: 9; stroke-linejoin: miter; stroke-linecap: butt; stroke-dasharray: 1 1; animation: hrv-shaft 5s cubic-bezier(.5, 0, .3, 1) infinite; }
+@keyframes hrv-shaft { 0% { stroke-dashoffset: 1; opacity: 1; } 40%, 88% { stroke-dashoffset: 0; opacity: 1; } 96% { stroke-dashoffset: 0; opacity: 0; } 100% { stroke-dashoffset: 1; opacity: 0; } }
+.hrv__head { animation: hrv-head 5s ease-out infinite; } @keyframes hrv-head { 0%, 36% { transform: scale(0); opacity: 0; } 44% { transform: scale(1.18); opacity: 1; } 50%, 88% { transform: scale(1) translate(0, 0); opacity: 1; } 70% { transform: translate(2px, -2px); } 96%, 100% { transform: scale(1); opacity: 0; } }
+.hrv__lens { transform-origin: 312px 176px; animation: hrv-lens 5s ease-in-out infinite; } @keyframes hrv-lens { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-6deg); } }
+.hrv__sign { font: 800 17px 'Archivo', sans-serif; font-stretch: 70%; fill: #4da3ff; animation: hrv-sign 4s var(--d) ease-in-out infinite; } @keyframes hrv-sign { 0% { transform: translate(0, 10px); opacity: 0; } 25%, 70% { opacity: 1; } 100% { transform: translate(-6px, -16px); opacity: 0; } }
 /* 6 insights */
 .hi__grid { stroke: rgba(120, 180, 255, 0.16); } .hi__area { fill: rgba(0, 123, 255, 0.18); stroke: none; } .hi__line { stroke: #6db4ff; stroke-width: 2; stroke-dasharray: 340; animation: hi-line 5s ease-in-out infinite; }
 .hi__dot { fill: #fff; stroke: none; animation: hud-blink 1.4s infinite; } @keyframes hi-line { 0% { stroke-dashoffset: 340; } 45%, 90% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 340; } }
@@ -1359,14 +1377,25 @@ html.no-webgl .galaxy__stage { display: none; }
 .tstep--flip .tstep__text { padding-left: 5vw; }
 .tstep__text { text-shadow: 0 2px 30px rgba(0, 0, 0, 0.7); }
 @media (max-width: 900px) { .tstep--flip .tstep__text { padding-left: 0; } }
+/* the graphic on the right sits as close to its text as the flipped steps' graphic on the left (Ongoing Support) */
+@media (min-width: 901px) { .tstep:not(.tstep--flip) .tstep__art { justify-self: start; } }   /* its margin-left is set from the text by roadmap.js (gaps()) */
 /* the tunnel is always dark (both themes): its own colours, the white logo, a faint blue glow at the far end that swells as we near it */
 .tunnel__stage { --fg: #fff; --fg-soft: #9ba1a9; --bg: #000; --hair: rgba(255, 255, 255, 0.14); color: #fff; background: #000; }
 .tunnel__end .logo-dark { display: none; } .tunnel__end .logo-light { display: block; }
 .tunnel__stage::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: radial-gradient(ellipse 22% 28% at 50% 46%, rgba(80, 160, 255, calc(0.1 + var(--lg, 0) * 0.5)), transparent 100%); }
+  background: radial-gradient(ellipse 22% 28% at 50% 52%, rgba(80, 160, 255, calc(0.1 + var(--lg, 0) * 0.5)), transparent 100%); }
 .tunnel__steps, .tunnel__end, .tunnel__rail { z-index: 2; }
 .tunnel__stage::after { background: linear-gradient(90deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 28%, rgba(0, 0, 0, 0) 72%, rgba(0, 0, 0, 0.5)), radial-gradient(ellipse 95% 95% at 50% 50%, transparent 60%, rgba(0, 0, 0, 0.55) 100%); }
 /* out of the tunnel: the tunnel fades to black, then the white logo and the button */
+/* the far end: no door, the lines run on into a soft blurred light; out of the tunnel it opens up round us (--esc, roadmap.js) */
+.tunnel__glow { position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(ellipse 70% 80% at 50% 52%, rgba(225, 242, 255, calc(var(--esc) * var(--esc) * 0.8)), rgba(125, 190, 255, calc(var(--esc) * var(--esc) * 0.5)) 55%, rgba(0, 90, 220, calc(var(--esc) * var(--esc) * 0.3)) 100%); }
+.tunnel__glow::before { content: ''; position: absolute; inset: 0;
+  -webkit-backdrop-filter: blur(calc(5px + var(--esc) * 16px)); backdrop-filter: blur(calc(5px + var(--esc) * 16px));
+  -webkit-mask-image: radial-gradient(circle calc(16vmin + var(--esc) * 130vmin) at 50% 52%, #000 25%, transparent 100%); mask-image: radial-gradient(circle calc(16vmin + var(--esc) * 130vmin) at 50% 52%, #000 25%, transparent 100%); }
+.tunnel__glow::after { content: ''; position: absolute; left: 50%; top: 52%; width: 44vmin; height: 44vmin; translate: -50% -50%;
+  transform: scale(calc(1 + var(--esc) * 7)); opacity: calc(0.55 + var(--esc) * 0.45);
+  background: radial-gradient(circle closest-side, rgba(225, 242, 255, calc(0.2 + var(--esc) * 0.6)) 0, rgba(125, 211, 252, calc(0.1 + var(--esc) * 0.25)) 25%, rgba(0, 123, 255, 0.05) 60%, transparent 100%); }
 .tunnel__exit { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; background: #000; }
 .tunnel__stage.is-out::after { opacity: 0; }
 .tunnel__stage::after { transition: opacity 0.4s; }
@@ -1392,6 +1421,10 @@ html.no-webgl .galaxy__stage { display: none; }
 @keyframes hm-orbit { to { transform: rotate(360deg); } }
 /* the About globe as it zooms out of the dark after the tunnel (roadmap.js): above the pinned tunnel stage */
 .about__globe.is-zoom { z-index: 6; will-change: transform, opacity, filter; }
+/* About's text waits for the globe to glide into place (roadmap.js), then fades in: heading first, then mission / vision */
+.about__grid > div:first-child > * { transition: opacity 1s var(--ease), transform 1.2s var(--ease), filter 1s var(--ease); }
+.about__grid > div:first-child > :nth-child(2) { transition-delay: 0.25s; }
+.about.is-arriving:not(.is-in) .about__grid > div:first-child > * { opacity: 0; transform: translateX(-28px); filter: blur(6px); transition-duration: 0.4s; transition-delay: 0s; }
 /* Flexible plans: three plan cards in 3D after the client's "Pricing Table" set (tunnelArt.js plans()) */
 .hud__svg--blank { visibility: hidden; }
 .pcards { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 9px; perspective: 900px; }

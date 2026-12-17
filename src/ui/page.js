@@ -88,11 +88,12 @@ function lines(text, max = 16) {
 const accentOf = (a) => a.split(' ').map((w) => w.replace(/[^A-Za-z']/g, ''));
 
 // split: the blue part on a line of its own (it never wraps), the rest below it
-function opener(id, heading, text, { max = 16, split = false } = {}) {
+// accent: the words in blue, if not the whole first part
+function opener(id, heading, text, { max = 16, split = false, accent = null } = {}) {
   const [a, b] = heading;
   return `
     <header class="opener">
-      ${headline(split ? [a, b] : lines(`${a} ${b}`, max), accentOf(a))}
+      ${headline(split ? [a, b] : lines(`${a} ${b}`, max), accent || accentOf(a))}
       ${text ? `<p class="aside" data-reveal="fade">${esc(text)}</p>` : ''}
       <span class="stroke" data-reveal="stroke" aria-hidden="true"></span>
     </header>`;
@@ -397,17 +398,18 @@ export function buildPage(root) {
          and "Start the Journey" (src/scroll/roadmap.js) -->
     <section id="feature-services" class="chapter why">
       <div class="why__bg" aria-hidden="true"><div class="why__bg-pin"><img class="why__bg-img" src="/why/stadium-pitch.webp" alt="" loading="lazy" decoding="async" /></div></div>
-      ${opener('feature-services', HEADINGS.why, `${WHY.subline} ${WHY.intro}.`, { max: 14 })}
+      ${opener('feature-services', HEADINGS.why, `${WHY.subline} ${WHY.intro}.`, { max: 14, accent: ['FanNgage'] })}
       <div class="tunnel" style="--n:${WHY.items.length + 1}">
         <div class="tunnel__stage">
           <canvas class="tunnel__film" aria-hidden="true"></canvas>
+          <div class="tunnel__glow" aria-hidden="true"></div>
           <div class="tunnel__exit" aria-hidden="true"></div>
           <ol class="tunnel__steps">
             ${WHY.items.map((it, i) => `
-            <li class="tstep${i % 2 ? ' tstep--flip' : ''}" data-i="${i}">
+            <li class="tstep${i % 2 ? ' tstep--flip' : ''}${it.title.split(' ')[0].length > 9 ? ' tstep--wide' : ''}" data-i="${i}">
               <div class="tstep__text">
                 <span class="tstep__no">${pad(i + 1)}<em> / ${pad(WHY.items.length)}</em></span>
-                <h3>${esc(it.title)}</h3>
+                <h3>${esc(it.title).replace(/^(\S+)/, '<em>$1</em>')}</h3>
                 <p>${esc(it.text)}</p>
               </div>
               <div class="tstep__art" aria-hidden="true"><div class="tstep__artbox">${tunnelArt(i)}</div></div>

@@ -4,8 +4,9 @@
 // pointer burns through the veil to the fans in their real colours (their own textures, lit, with soft reflections), and
 // the veil knits back cell by cell behind it (after React Bits DitherVeil: a trailing reveal mask, ping-ponged at half
 // resolution, crossed in Bayer order with a light blue rim). They stand back, two each side, near and far (SPOTS), the
-// middle left open; in front, the Spanish football fan, head to chest (fan-bust.glb), its chest fading out, revealing gold
-// metal where the pointer passes (the four reveal their real colours). The camera looks on from CAM_H fan heights up, level, its view shifted down onto them (lens shift). They
+// middle left open; in front, the Spanish football fan, head to chest (fan-bust.glb), its chest fading out; the pointer
+// reveals all five in their real colours, and while the bust itself is hovered its dots clear from the pointer outwards over the whole of it, and a gold crown appears on his head
+// in dots (part of the dither, CROWN), turning gold as the reveal reaches it. The camera looks on from CAM_H fan heights up, level, its view shifted down onto them (lens shift). They
 // turn a little with the pointer (parallax). They stand on the pitch of the Solutions stadium, drawn behind them by the
 // same camera, blurred (out of focus) and faint, tinted to the palette. Drawn by the shared renderer into its host's rectangle (three offscreen
 // passes, composited), faded with the revenue scene it sits in.
@@ -39,7 +40,37 @@ const BUST_FEET = -0.952, BUST_TALL = 1.901;
 const BUST_H = 0.9;       // its full height, in fan heights (the four are measured with their arms up)
 const BUST_Z = 2.9, BUST_Z_NARROW = 3.8; // how far in front, in fan heights
 const BUST_FADE = 0.3;    // the bottom part of the bust that fades out (of its own height)
-const GOLD = { color: 0xd4a245, roughness: 0.3, env: 1.1 }; // what the pointer reveals in the bust
+const GOLD = { color: 0xd4a245, roughness: 0.28, env: 1.2 }; // the crown's metal
+const BUST_IN = 1.6, BUST_OUT = 1.1;  // s for the hovered bust to lose its dots (spreading from the pointer, in Bayer order) / to get them back
+const BUST_REACH = 1.1;               // how far the spread reaches by the end (of the host's height)
+const CROWN = { in: 0.6, out: 0.45, size: 0.88 };  // s for its dots to come / go, its width (of the head's)
+
+// a gold crown: a band with five points (one strip, the top edge a triangle wave), a ball on each point, a rim at the
+// foot, blue stones round the band. R its radius, H its height; its foot at y 0, front +z
+function makeCrown(R, H, env) {
+  const gold = new THREE.MeshStandardMaterial({ color: GOLD.color, metalness: 1, roughness: GOLD.roughness, envMap: env, envMapIntensity: GOLD.env, side: THREE.DoubleSide, transparent: true });
+  const stone = new THREE.MeshStandardMaterial({ color: 0x007bff, metalness: 0.2, roughness: 0.15, envMap: env, envMapIntensity: 1.4, emissive: 0x0040a0, emissiveIntensity: 0.4, transparent: true });
+  const g = new THREE.Group();
+  const N = 160, P = 5, band = 0.55, pos = [], idx = [];
+  for (let i = 0; i <= N; i++) {
+    const a = (i / N) * Math.PI * 2, tri = 1 - Math.abs(((a / (Math.PI * 2)) * P + 0.5) % 1 * 2 - 1);   // 1 at each point (one at the front)
+    const top = H * (band + (1 - band) * Math.pow(tri, 1.6)), x = Math.sin(a), z = Math.cos(a);
+    pos.push(x * R, 0, z * R, x * R * 1.08, top, z * R * 1.08);
+    if (i < N) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+  }
+  const strip = new THREE.BufferGeometry();
+  strip.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); strip.setIndex(idx); strip.computeVertexNormals();
+  g.add(new THREE.Mesh(strip, gold));
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R * 1.01, H * 0.06, 10, 64), gold); rim.rotation.x = Math.PI / 2; rim.position.y = H * 0.05; g.add(rim);
+  const rim2 = rim.clone(); rim2.scale.setScalar(1.03); rim2.position.y = H * band * 0.98; g.add(rim2);
+  for (let k = 0; k < P; k++) {
+    const b = (k / P) * Math.PI * 2;
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(H * 0.09, 16, 12), gold); ball.position.set(Math.sin(b) * R * 1.08, H * 1.04, Math.cos(b) * R * 1.08); g.add(ball);
+    { const st = new THREE.Mesh(new THREE.SphereGeometry(H * 0.075, 16, 12), stone); st.position.set(Math.sin(b) * R * 1.07, H * band * 0.5, Math.cos(b) * R * 1.07); st.scale.z = 0.6; st.lookAt(0, st.position.y, 0); g.add(st); }
+  }
+  const mats = [gold, stone];
+  return { group: g, mats };
+}
 // the stadium behind them (the Solutions one, public/stadium): they stand on its pitch, the main stand behind them
 const ST_SCALE = 23.5;    // stadium units to scene units (its goals are 0.062 high: this makes its people fan sized)
 const ST_SPOT = [-0.42, 0.42]; // where on the pitch they stand, stadium x/z (the pitch is x -1..1, z -1.46..1.46)
@@ -80,7 +111,7 @@ const BLUR_FRAG = `uniform sampler2D tSrc; uniform vec2 uStep; varying vec2 vUv;
     gl_FragColor = c;
   }`;
 
-const VIEW_FRAG = `uniform sampler2D tShade, tReal, tMask, tBg; uniform vec2 uRes; uniform float uCell, uTime, uOpacity, uIntro, uHold, uRim;
+const VIEW_FRAG = `uniform sampler2D tShade, tReal, tMask, tBg, tBust; uniform vec2 uRes; uniform float uCell, uTime, uOpacity, uIntro, uHold, uRim, uBust; uniform vec2 uFrom;
   uniform float uBg, uLightTheme;
   uniform vec3 uDeep, uLight, uRimColor, uBgNavy, uBgBlue, uBgWhite, uBgPale, uBgInk;
   varying vec2 vUv;
@@ -120,6 +151,11 @@ const VIEW_FRAG = `uniform sampler2D tShade, tReal, tMask, tBg; uniform vec2 uRe
     vec4 col = vec4(dotC * dotA, dotA);
     // the veil: where the pointer has been, cells turn rim blue, then the real colours, in Bayer order
     float shown = clamp(texture2D(tMask, cUv).r * uHold, 0.0, 1.0);
+    // the hovered bust (and its crown): its dots clear from the pointer outwards, slowly, over the whole of it
+    if (uBust > 0.0) {
+      float d = length((cUv - uFrom) * vec2(uRes.x / uRes.y, 1.0));
+      shown = max(shown, texture2D(tBust, cUv).r * clamp((uBust * ${BUST_REACH.toFixed(2)} - d) / 0.14 + 0.15, 0.0, 1.0));
+    }
     float low = bayer(cell.yx) * (1.0 - uRim);
     vec4 real = texture2D(tReal, vUv);
     if (shown > low + uRim) col = vec4(real.rgb * real.a, real.a);
@@ -152,6 +188,9 @@ export function createLoyaltyFan(stage, { reduced }) {
   const world = new THREE.Group();
   pivot.add(world);
   const fans = []; // { mesh, shade, real, home: Vector3 }
+  // the crown: in the fans' scene (so it is dithered like them), shown while the bust is hovered
+  const crownShade = new THREE.MeshStandardMaterial({ color: 0xf0d79a, roughness: 0.45, metalness: 0, transparent: true, opacity: 0 });
+  const ray = new THREE.Raycaster(); let crownK = 0, crownHot = false, crownT = 0;
   let box = null, ready = false, loading = false, grid = null, ground = 0, fanH = 1, bust = null;
   // the bust's materials fade out towards the cut at the chest (alpha by height in its own space)
   const fadeOut = (m, y0, y1) => {
@@ -210,8 +249,21 @@ ${sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_frag
         bust = {
           mesh, holder, fadeTop: y1,
           shade: fadeOut(new THREE.MeshStandardMaterial({ map: src.map, normalMap: src.normalMap, roughness: 0.75, metalness: 0, envMap: env, envMapIntensity: 0.25 }), y0, y1),
-          gold: fadeOut(new THREE.MeshStandardMaterial({ color: GOLD.color, metalness: 1, roughness: GOLD.roughness, normalMap: src.normalMap, envMap: env, envMapIntensity: GOLD.env }), y0, y1),
+          real: fadeOut(new THREE.MeshStandardMaterial({ map: src.map, normalMap: src.normalMap, roughness: 0.55, metalness: 0, envMap: env, envMapIntensity: 0.7 }), y0, y1),
         };
+        // the crown sits on the top of his head: the head's top from the highest vertices
+        const p = mesh.geometry.attributes.position, top = bb.max.y, near = (bb.max.y - bb.min.y) * 0.1;
+        let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+        for (let k = 0; k < p.count; k++) { if (p.getY(k) < top - near) continue; x0 = Math.min(x0, p.getX(k)); x1 = Math.max(x1, p.getX(k)); z0 = Math.min(z0, p.getZ(k)); z1 = Math.max(z1, p.getZ(k)); }
+        const R = (Math.max(x1 - x0, z1 - z0) / 2) * CROWN.size, H = R * 0.95;
+        const cr = makeCrown(R, H, env);
+        cr.group.position.set((x0 + x1) / 2, top - H * 0.62, (z0 + z1) / 2);
+        cr.group.rotation.x = 0.12;                    // tipped a touch towards us
+        cr.group.visible = false;
+        holder.add(cr.group);
+        const meshes = []; cr.group.traverse((o) => { if (o.isMesh) meshes.push({ o, real: o.material }); });
+        cr.mats.forEach((m) => { m.transparent = false; m.opacity = 1; });
+        bust.crown = { ...cr, meshes, H, top: top + H * 1.15 };
       } catch (e) {
         if (import.meta.env.DEV) console.warn('loyalty bust', e);
       }
@@ -265,10 +317,13 @@ ${sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_frag
     tPrev: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uFrom: { value: new THREE.Vector2() }, uTo: { value: new THREE.Vector2() },
     uRadius: { value: RADIUS }, uSoft: { value: SOFT }, uStrength: { value: 0 }, uFade: { value: 1 }, uHold: { value: HOLD },
   });
+  const bustRT = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: true });   // where the bust is (white), at half size
+  const bustWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  let bustK = 0; const from = new THREE.Vector2(0.5, 0.6);
   const bgRT = [0, 1].map(() => new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType }));
   const blur = quad(BLUR_FRAG, { tSrc: { value: null }, uStep: { value: new THREE.Vector2() } });
   const view = quad(VIEW_FRAG, {
-    tShade: { value: rtShade.texture }, tReal: { value: rtReal.texture }, tMask: { value: maskRT[0].texture }, tBg: { value: bgRT[0].texture },
+    tShade: { value: rtShade.texture }, tReal: { value: rtReal.texture }, tMask: { value: maskRT[0].texture }, tBg: { value: bgRT[0].texture }, tBust: { value: bustRT.texture }, uBust: { value: 0 }, uFrom: { value: from },
     uBg: { value: 0 }, uLightTheme: { value: 0 },
     uBgNavy: { value: new THREE.Color(0x02081c) }, uBgBlue: { value: new THREE.Color(0x007bff) }, uBgWhite: { value: new THREE.Color(0xd9edff) },
     uBgPale: { value: new THREE.Color(0x8cadd9) }, uBgInk: { value: new THREE.Color(0x0061d9) },
@@ -296,6 +351,7 @@ ${sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_frag
   host.addEventListener('pointerenter', move, { passive: true });
   host.addEventListener('pointerleave', () => { ptr.in = false; ptr.nx = ptr.ny = 0; });
 
+  if (import.meta.env.DEV) window.__loyal = () => ({ bust: +bustK.toFixed(2), crown: +crownK.toFixed(2), hot: crownHot, in: ptr.in });
   let rect = null, visible = false, time = 0, fade = 0, intro = 0, lastDt = 0.016;
   return {
     update({ dt, size }) {
@@ -375,7 +431,7 @@ ${sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_frag
       });
       if (bust) {
         const bb = bust.mesh.geometry.boundingBox;
-        for (let k = 0; k < 8; k++) corners.push(new THREE.Vector3(k & 1 ? bb.max.x : bb.min.x, k & 2 ? bb.max.y : bust.fadeTop, k & 4 ? bb.max.z : bb.min.z).applyMatrix4(bust.mesh.matrixWorld));
+        for (let k = 0; k < 8; k++) corners.push(new THREE.Vector3(k & 1 ? bb.max.x : bb.min.x, k & 2 ? (bust.crown ? bust.crown.top : bb.max.y) : bust.fadeTop, k & 4 ? bb.max.z : bb.min.z).applyMatrix4(bust.mesh.matrixWorld));
       }
       // the distance at which the outline just fits: bisection (the outline shrinks as the camera backs off)
       let y0 = 0, y1 = 0;
@@ -401,6 +457,24 @@ ${sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_frag
       const shift = 0.04 - (y0 + y1) / 2;
       camera.projectionMatrix.elements[9] = -shift; // ndc.y = ... - e9
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      // hovering the bust: its reveal spreads from the pointer, and the crown comes in dots
+      if (bust?.crown) {
+        let hit = false;
+        if (ptr.in) {
+          ray.setFromCamera(new THREE.Vector2(ptr.nx, -ptr.ny), camera);
+          hit = ray.intersectObjects(bust.crown.group.visible ? [bust.mesh, bust.crown.group] : [bust.mesh], true).length > 0;
+        }
+        if (hit) crownT = time;
+        crownHot = hit || time - crownT < 0.25;
+        if (hit && rect) {                              // the spread's centre follows the pointer
+          const fx = ptr.x / rect.width, fy = 1 - ptr.y / rect.height, k = bustK < 0.02 ? 1 : 1 - Math.exp(-dt / 0.25);
+          from.x += (fx - from.x) * k; from.y += (fy - from.y) * k;
+        }
+        bustK = crownHot ? Math.min(1, bustK + dt / (reduced ? 0.2 : BUST_IN)) : Math.max(0, bustK - dt / (reduced ? 0.2 : BUST_OUT));
+        crownK = crownHot ? Math.min(1, crownK + dt / (reduced ? 0.15 : CROWN.in)) : Math.max(0, crownK - dt / (reduced ? 0.15 : CROWN.out));
+        bust.crown.group.visible = crownK > 0.001;
+        crownShade.opacity = crownK;
+      }
     },
     renderPost(r, size) {
       if (!visible || !rect) return;
@@ -414,11 +488,23 @@ ${sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_frag
       scene.environment = null;
       fans.forEach((f) => { f.mesh.material = f.shade; });
       if (bust) bust.mesh.material = bust.shade;
+      bust?.crown?.meshes.forEach((c) => { c.o.material = crownShade; });   // the crown fades in as dots
       r.setRenderTarget(rtShade); r.clear(); r.render(scene, camera);
       scene.environment = env;
       fans.forEach((f) => { f.mesh.material = f.real; });
-      if (bust) bust.mesh.material = bust.gold; // the bust reveals gold, the four their real colours
+      if (bust) bust.mesh.material = bust.real; // all five reveal their real colours (the crown, gold)
+      bust?.crown?.meshes.forEach((c) => { c.o.material = c.real; });
       r.setRenderTarget(rtReal); r.clear(); r.render(scene, camera);
+      // where the bust is, for its slow reveal (only while it is hovered or fading back)
+      view.m.uniforms.uBust.value = bust ? bustK * bustK * (3 - 2 * bustK) : 0;
+      if (bust && bustK > 0) {
+        const bw = Math.max(2, Math.round(pw / 2)), bh = Math.max(2, Math.round(ph / 2));
+        if (bustRT.width !== bw || bustRT.height !== bh) bustRT.setSize(bw, bh);
+        fans.forEach((f) => { f.mesh.visible = false; });
+        scene.overrideMaterial = bustWhite;             // the bust and its crown, white
+        r.setRenderTarget(bustRT); r.setClearColor(0x000000, 1); r.clear(); r.render(scene, camera); r.setClearColor(0x000000, 0);
+        scene.overrideMaterial = null; fans.forEach((f) => { f.mesh.visible = true; });
+      }
       // the stadium, at half size, lightly blurred: out of focus behind the fans
       if (stadiumReady) {
         const bw = Math.max(2, Math.round(pw * BG_RES)), bh = Math.max(2, Math.round(ph * BG_RES));
