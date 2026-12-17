@@ -116,7 +116,9 @@ export function createPhoneWall(stage, { reduced }) {
   const closeLocal = new THREE.Vector3(), faceLocal = new THREE.Quaternion(), spinQ = new THREE.Quaternion(), back = new THREE.Vector3();
   const Y = new THREE.Vector3(0, 1, 0);
 
-  function show(i) {
+  // force: replay even if it is the one already out (the section coming into view); a click on the chosen feature does nothing
+  function show(i, force = false) {
+    if (i === active && !force) return;
     active = i;
     const p = phones.find((x) => x.featureIndex === i);
     if (!p) return;
@@ -127,7 +129,7 @@ export function createPhoneWall(stage, { reduced }) {
   }
   show(0);
   // replay the fly-out when the section comes into view
-  new IntersectionObserver(([e]) => { if (e.isIntersecting) { preload(); const i = active; const p = phones.find((x) => x.featureIndex === i); if (p) p.lift = 0; show(i); } }, { threshold: 0.35 }).observe(host);
+  new IntersectionObserver(([e]) => { if (e.isIntersecting) { preload(); const i = active; const p = phones.find((x) => x.featureIndex === i); if (p) p.lift = 0; show(i, true); } }, { threshold: 0.35 }).observe(host);
   new IntersectionObserver(([e]) => { if (e.isIntersecting) preload(); }, { rootMargin: '100% 0px' }).observe(host);
 
   let rect = null;

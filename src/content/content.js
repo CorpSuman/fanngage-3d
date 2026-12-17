@@ -255,7 +255,7 @@ export const WHY = {
     { title: 'Ongoing Support', text: 'Regular updates and technical help.' },
     { title: 'Custom Branding', text: 'An app that reflects your club identity: colours, themes and designs.' },
     { title: 'Sports Expertise', text: 'Experience building fantasy sports platforms.' },
-    { title: 'Revenue-Driven', text: 'Monetisation through sponsors, memberships, tickets and merchandise.' },
+    { title: 'Revenue Driven', text: 'Monetisation through sponsors, memberships, tickets and merchandise.' },
     { title: 'Data Insights', text: 'Real-time dashboards on fan behaviour.' },
     { title: 'Multi-Sport Ready', text: 'Multiple sports, with future integrations such as fantasy modules.' },
   ],

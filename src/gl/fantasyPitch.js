@@ -291,7 +291,7 @@ export function createFantasyPitch(stage, { reduced, fantasy }) {
   const line = document.createElementNS(svg.namespaceURI, 'line'), dot = document.createElementNS(svg.namespaceURI, 'circle');
   dot.setAttribute('r', '3.5'); svg.append(line, dot); host.append(svg);
   const card = document.createElement('div'); card.className = 'fantasy__card'; host.append(card);
-  let cardFor = -1, cardSide = 1;
+  let cardFor = -1;
   const fillCard = (i) => {
     const st = stats[i] || [];
     card.innerHTML = '';
@@ -390,20 +390,16 @@ export function createFantasyPitch(stage, { reduced, fantasy }) {
         p.tag.material.opacity = Math.min(1, Math.max(0, s * 2 - 0.6));
         p.tag.material.color.setRGB(1 - p.lift * 0.6, 1 - p.lift * 0.25, 1);
         p.tag.position.y = 0.14 + p.lift * 0.06;
-        // the card: beside the jersey, on the side with more room, the line from the shirt's shoulder to it
+        // the card: right above the jersey, centred on it, a short dotted line down from it to the top of the shirt
         if (i === cardFor) {
-          p.shirt.getWorldPosition(tmp); tmp.y += 0.3; tmp.project(camera);
+          p.shirt.getWorldPosition(tmp); tmp.y += 0.42; tmp.project(camera);
           const sx = (tmp.x * 0.5 + 0.5) * rect.width, sy = (0.5 - tmp.y * 0.5) * rect.height;
-          // outward, past the pitch's edge over the faded stands, so it never covers the other players
-          if (!card.classList.contains('is-on') || hover === i) cardSide = sx < rect.width * 0.5 ? -1 : 1;
-          const cw = card.offsetWidth, ch = card.offsetHeight;
-          const edge = rect.width * (rect.width > 700 ? 0.17 : 0.04);        // the pitch spans about the middle third
-          let cx = cardSide > 0 ? rect.width - edge - cw * (rect.width > 700 ? 0.5 : 1) : edge - cw * (rect.width > 700 ? 0.5 : 0);
+          const cw = card.offsetWidth, ch = card.offsetHeight, gap = rect.width > 700 ? 34 : 22;
           const vw = Math.min(rect.width, innerWidth - rect.left), vl = Math.max(0, -rect.left);   // the part of the host on screen
-          cx = Math.max(vl + 8, Math.min(vw - cw - 8, cx));
-          const cy = Math.max(8, Math.min(rect.height - ch - 8, sy - ch * 0.75));
+          const cx = Math.max(vl + 8, Math.min(vw - cw - 8, sx - cw / 2));
+          const cy = Math.max(-rect.top + 76, sy - gap - ch);                   // (may rise above the stage, kept under the header)
           card.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px)`;
-          const ex = cardSide > 0 ? cx : cx + cw, ey = cy + ch / 2;
+          const ex = Math.max(cx + 14, Math.min(cx + cw - 14, sx)), ey = cy + ch;
           line.setAttribute('x1', sx.toFixed(1)); line.setAttribute('y1', sy.toFixed(1)); line.setAttribute('x2', ex.toFixed(1)); line.setAttribute('y2', ey.toFixed(1));
           dot.setAttribute('cx', sx.toFixed(1)); dot.setAttribute('cy', sy.toFixed(1));
         }

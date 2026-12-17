@@ -1,5 +1,5 @@
-// Revenue 01, Ticket Booking System: the low-poly arena (public/revenue/stadium-tiers.glb, built in Blender from the
-// stadium tier picker .blend: a two-tier bowl all round the rink, VIP boxes on the north concourse), in the site
+// Revenue 01, Ticket Booking System: the ice hockey arena (public/revenue/hockey-arena.glb, exported in background Blender from the
+// user's Ice_hockey_stadium.blend: its two stepped bowls split into price sections by side, the VIP rows at centre ice, lower north), in the site
 // palette. The camera sits up in the bowl and drifts slowly round it, so the stands fill the view; the edges fade into
 // the page. Each seat section is a mesh named after its id (seat_lower_north, seat_upper_east, seat_vip_boxes...); the
 // one under the pointer lifts and turns Ngage Blue, the others dim, and the page shows its name and price
@@ -8,9 +8,56 @@
 import * as THREE from 'three';
 
 const C = {
+  led: 0x05070b, glass: 0x8fb4e8, goal: 0xc9d0dc,
   ground: 0x07090d, boards: 0x1c2433, ice: 0x13233a, lines: 0x007bff, marks: 0xc9d0dc, structure: 0x141a24,
   seat: 0x3a465c, seatDim: 0x161c26, hot: 0x007bff,
 };
+
+// the ice: an IIHF rink (60 x 30 m, the model's own size) drawn on a canvas over the ice mesh's 0..1 UVs; dark ice in the
+// site palette, blue lines in Ngage Blue, the red lines (centre, goal lines, circles) in light grey (no red in the site)
+function rinkTexture() {
+  const S = 40, W = 60 * S, H = 30 * S;        // 40 px per metre
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  const X = (m) => W / 2 + m * S, Y = (m) => H / 2 + m * S;
+  const ice = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W * 0.55);
+  ice.addColorStop(0, '#1d3354'); ice.addColorStop(1, '#0f1d33');
+  g.fillStyle = ice; g.fillRect(0, 0, W, H);
+  const BLUE = '#2f8dff', GREY = '#c9d0dc', CREASE = 'rgba(47,141,255,0.35)';
+  const line = (x, w, c) => { g.fillStyle = c; g.fillRect(X(x) - (w * S) / 2, 0, w * S, H); };
+  const ring = (x, y, r, w, c) => { g.beginPath(); g.arc(X(x), Y(y), r * S, 0, Math.PI * 2); g.lineWidth = w * S; g.strokeStyle = c; g.stroke(); };
+  const dot = (x, y, r, c) => { g.beginPath(); g.arc(X(x), Y(y), r * S, 0, Math.PI * 2); g.fillStyle = c; g.fill(); };
+  // goal lines 4 m from the ends, blue lines 22.86 m from the ends, the centre line
+  line(-26, 0.05 * 2, GREY); line(26, 0.05 * 2, GREY);
+  line(-7.14, 0.3, BLUE); line(7.14, 0.3, BLUE);
+  line(0, 0.3, GREY);
+  // centre circle and spot, the referee's crease on the near boards
+  ring(0, 0, 4.5, 0.05 * 2, BLUE); dot(0, 0, 0.15, BLUE);
+  g.beginPath(); g.arc(X(0), H, 3 * S, Math.PI, 0); g.lineWidth = 0.1 * S; g.strokeStyle = GREY; g.stroke();
+  // end zones: two face-off circles with hash marks and spots, the goal creases
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      const cx = sx * 20, cy = sy * 7;
+      ring(cx, cy, 4.5, 0.1, GREY); dot(cx, cy, 0.3, GREY);
+      g.fillStyle = GREY;
+      for (const hx of [-1, 1]) for (const hy of [-1, 1]) g.fillRect(X(cx + hx * 0.9) - 0.05 * S, Y(cy + hy * 4.5) - (hy > 0 ? 0 : 0.6 * S), 0.1 * S, 0.6 * S);
+      dot(sx * 5.64, cy, 0.3, GREY);                                    // neutral-zone spots, 1.5 m in from the blue lines
+    }
+    g.beginPath(); g.moveTo(X(sx * 26), Y(-1.22)); g.arc(X(sx * 26), Y(0), 1.83 * S, sx > 0 ? Math.PI / 2 : -Math.PI / 2, sx > 0 ? -Math.PI / 2 : Math.PI / 2, sx > 0);
+    g.closePath(); g.fillStyle = CREASE; g.fill(); g.lineWidth = 0.05 * S; g.strokeStyle = GREY; g.stroke();
+    g.fillStyle = '#7a8496'; g.fillRect(X(sx * 26) - (sx > 0 ? 0 : 1.1 * S), Y(-0.915), 1.1 * S, 1.83 * S);  // the goal's footprint
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.flipY = false;
+  // centre ice: a filled Ngage Blue disc with the FanNgage N in white (the mark's SVG, recoloured), once it loads
+  g.beginPath(); g.arc(X(0), Y(0), 2.7 * S, 0, Math.PI * 2); g.fillStyle = '#007bff'; g.fill();
+  fetch('/brand/fanngage-mark.svg').then((r) => r.text()).then((svg) => {
+    const img = new Image();
+    img.onload = () => { const w = 3.6 * S, h = (w * 60) / 108; g.drawImage(img, X(0) - w / 2 - 0.05 * S, Y(0) - h / 2, w, h); tex.needsUpdate = true; };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace(/#007BFF/gi, '#ffffff'));
+  }).catch(() => {});
+  return tex;
+}
 
 export function createTicketStadium(stage, { reduced, colors = {} }) {
   const host = document.querySelector('[data-gl="tiers"]');
@@ -31,14 +78,17 @@ export function createTicketStadium(stage, { reduced, colors = {} }) {
     loading = true;
     try {
       const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
-      const gltf = await new GLTFLoader().loadAsync('/revenue/stadium-tiers.glb');
+      const gltf = await new GLTFLoader().loadAsync('/revenue/hockey-arena.glb');
       gltf.scene.traverse((o) => {
         if (!o.isMesh) return;
         const n = o.name;
         const tier = n.startsWith('seat_');
-        const color = tier ? C.seat : n === 'bowl_structure' ? C.structure : n === 'concourse' ? C.ground : n === 'rink_boards' ? C.boards : n === 'rink_ice' ? C.ice
-          : n === 'rink_markings_blue' ? C.lines : n === 'rink_markings_red' ? C.marks : C.ground; // no red: the red lines become light grey
-        const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.05, emissive: n === 'rink_markings_blue' ? C.lines : n === 'rink_ice' ? 0x0a2a5c : 0x000000, emissiveIntensity: n === 'rink_ice' ? 0.35 : 0.4, flatShading: true });
+        const color = tier ? C.seat : n === 'bowl_structure' ? C.structure : n === 'concourse' ? C.ground : n === 'rink_boards' ? C.boards
+          : n === 'led_ribbon' ? C.led : n === 'accent_blue' ? C.lines : n === 'glass' ? C.glass : n === 'rink_goals' ? C.goal : n === 'rink_ice' ? 0xffffff : C.ground;
+        const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.05, flatShading: n !== 'rink_ice' });
+        if (n === 'rink_ice') { o.geometry.computeVertexNormals(); const t = rinkTexture(); mat.map = t; mat.emissiveMap = t; mat.emissive.set(0xffffff); mat.emissiveIntensity = 0.5; mat.roughness = 0.95; mat.metalness = 0; }   // matte: no glare from the lights
+        if (n === 'led_ribbon' || n === 'accent_blue') { mat.emissive.set(C.lines); mat.emissiveIntensity = n === 'accent_blue' ? 0.8 : 0.18; }
+        if (n === 'glass') { mat.transparent = true; mat.opacity = 0.12; mat.depthWrite = false; }
         o.material = mat;
         if (tier) {
           o.geometry.computeBoundingBox();
