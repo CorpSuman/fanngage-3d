@@ -8,12 +8,13 @@
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { roadStops } from './roadmap.js';
 
-const TUNNEL_S = 2.6;  // seconds a glide between two tunnel steps takes
+const TUNNEL_S = 2.6;
+const HAND_S = 3.4;    // seconds the glide from the landed Challenges to Solutions takes (the stadium hands over and dives: stadium.js)  // seconds a glide between two tunnel steps takes
 const softEase = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);   // sine ease-in-out
 const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);   // cubic ease-in-out
 const QUIET = 90;      // ms with no wheel events before a new gesture can start (a trackpad's tail never starts a second step)
 const MIN_GAP = 0.12;  // stops closer than this (screens) are merged
-const HERO_S = 6.0;    // seconds the hero's stadium transition takes, whole (plus 0.6 s): a slow, cinematic move
+const HERO_S = 4.6;    // seconds the hero's stadium transition takes, whole (plus 0.6 s): a slow, cinematic move
 // its ease: a gentle start, a steady middle, and a long soft landing, so the zoomed stadium settles in as the Challenges' base unhurried
 const heroEase = (x) => { const a = 0.55 * x + 0.45 * (x * x * (3 - 2 * x)), b = 1 - Math.pow(1 - x, 2.2); return a * (1 - x) + b * x; };   // (a mild start blending into a long ease-out)
 
@@ -50,6 +51,8 @@ export function initSnap({ scroller, reduced }) {
     const depth = document.querySelector('.depth');
     if (depth) {
       heroEnd = top(depth) + depth.offsetHeight - vh;
+      const mid = parseFloat(depth.dataset.mid);                                     // the stop in the middle: the stadium as an ice hockey arena
+      if (mid > 0) out.push(top(depth) + mid * (depth.offsetHeight - vh));
       out.push(heroEnd);                                                             // the Challenges, the stadium landed: one scroll from the hero, no stop on the way
     }
     const sol = document.querySelector('.solutions');
@@ -84,18 +87,21 @@ export function initSnap({ scroller, reduced }) {
   const inHero = (from, to) => Math.max(from, to) <= (heroEnd || window.innerHeight * 1.9) + 4;
   // between two steps of the Why FanNgage tunnel: a longer glide on a soft sine ease (its top speed about half the cubic's)
   const inTunnel = (from, to) => { const t = document.querySelector('.tunnel:not(.is-flat)'); if (!t) return false; const top = t.getBoundingClientRect().top + window.scrollY, bot = top + t.offsetHeight - window.innerHeight; return Math.min(from, to) >= top - 4 && Math.max(from, to) <= bot - window.innerHeight * 0.5; };
+  // between the landed Challenges and the first Solutions stop (the stadium hands over and dives into the bowl)
+  const inHand = (from, to) => { const sol = document.getElementById('solutions'); if (!sol || !heroEnd) return false; const st = sol.getBoundingClientRect().top + window.scrollY; return Math.min(from, to) >= heroEnd - 4 && Math.max(from, to) <= st + 4; };
   const duration = (from, to) => {
     const vh = window.innerHeight, dist = Math.abs(to - from), end = heroEnd || vh * 1.9;
-    if (inHero(from, to)) return Math.max(2.6, 0.6 + HERO_S * Math.min(1, dist / end));   // (even the short first zoom is unhurried)
+    if (inHero(from, to)) return Math.max(2.4, 0.8 + HERO_S * Math.min(1, dist / end));   // (even the short first zoom is unhurried)
     const ab = document.getElementById('about-us'), at = ab ? ab.getBoundingClientRect().top + window.scrollY : Infinity;
     if (from < at - vh * 0.3 && to >= at - vh * 0.3 && to < at + vh) return 3.0;   // out of the tunnel into About: unhurried, the globe zooms out on the way
     if (inTunnel(from, to)) return TUNNEL_S;                                          // Why FanNgage: each step glides slowly, softly
+    if (inHand(from, to)) return HAND_S;                                              // Challenges <> Solutions: one stadium, unhurried
     return 1.2 + Math.min(1, (dist / vh) * 0.35);
   };
   const go = (y) => {
     moving = true;
     lenis.scrollTo(y, {
-      duration: duration(lenis.scroll, y), easing: inHero(lenis.scroll, y) ? heroEase : inTunnel(lenis.scroll, y) ? softEase : ease, lock: true, force: true,
+      duration: duration(lenis.scroll, y), easing: inHero(lenis.scroll, y) ? heroEase : inTunnel(lenis.scroll, y) || inHand(lenis.scroll, y) ? softEase : ease, lock: true, force: true,
       onComplete: () => { setTimeout(() => { moving = false; }, 120); },
     });
   };
@@ -111,6 +117,7 @@ export function initSnap({ scroller, reduced }) {
   window.addEventListener('wheel', (e) => {
     if (!can.matches || e.ctrlKey) return;                                           // (pinch zoom is left alone)
     if (e.target.closest?.('textarea, select, [data-scroll-own]')) return;
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && e.target.closest?.('[data-hscroll]')) return; // a sideways swipe over a carousel is its own
     if (lenis.isStopped) return;
     e.preventDefault(); e.stopImmediatePropagation();                                // Lenis does not also scroll
     const now = performance.now(), quiet = now - lastWheel > QUIET;

@@ -37,6 +37,9 @@ export const HERO = {
   subline: 'Seamless engagement, loyalty programs, and unified experiences!',
 };
 
+// the stop in the middle of the hero -> Challenges move, where the stadium turns into the ice hockey arena (depth.js)
+export const SPORTS_STOP = { title: ['Scalable to', 'Sports'] };
+
 export const CHALLENGES = {
   heading: ['The biggest', 'challenges'],
   intro:
@@ -131,14 +134,13 @@ export const REVENUE = {
   streamLabel: 'Revenue stream',      // the kicker of each stream's own scene
   items: [
     { title: 'Ticket Booking System', text: 'Ticket sales, seat upgrades and matchday conversions.',
-      // the stadium under it (public/revenue/stadium-tiers.glb): a two-tier bowl all round the rink; each section's id is
+      // the stadium under it (public/revenue/hockey-arena-final.glb): a two-tier bowl all round the rink; each section's id is
       // its mesh name in the model; hovering a section shows its name and price. Sample prices. Each price band has its own colour
-      // (VIP amber, lower north/south cyan, lower east/west blue, upper north/south violet, upper east/west teal)
+      // (VIP (the whole lower north) amber, lower south cyan, lower east/west blue, upper north/south violet, upper east/west teal)
       tiers: {
         label: 'Seat sections and prices', from: 'from', hint: 'Hover the seats to see prices',
         items: [
-          { id: 'seat_vip_boxes', name: 'VIP Executive Boxes', price: '€250', color: '#ffb020' },
-          { id: 'seat_lower_north', name: 'Lower Tier North', price: '€95', color: '#19c8ff' },
+          { id: 'seat_vip_boxes', name: 'VIP Executive Boxes', price: '€250', color: '#ffb020' },   // the whole lower north tier
           { id: 'seat_lower_south', name: 'Lower Tier South', price: '€95', color: '#19c8ff' },
           { id: 'seat_lower_east', name: 'Lower Tier East', price: '€70', color: '#2f7bff' },
           { id: 'seat_lower_west', name: 'Lower Tier West', price: '€70', color: '#2f7bff' },

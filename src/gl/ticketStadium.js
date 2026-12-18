@@ -1,16 +1,19 @@
-// Revenue 01, Ticket Booking System: the ice hockey arena (public/revenue/hockey-arena.glb, exported in background Blender from the
-// user's Ice_hockey_stadium.blend: its two stepped bowls split into price sections by side, the VIP rows at centre ice, lower north), in the site
+// Revenue 01, Ticket Booking System: the site's stadium in its ice hockey state (stadiumAsset.js, from Ice_hockey_stadium.blend; its bowls,
+// seats, stair lights and railings split into price sections here at load), in the site
 // palette. The camera sits up in the bowl and drifts slowly round it, so the stands fill the view; the edges fade into
-// the page. Each seat section is a mesh named after its id (seat_lower_north, seat_upper_east, seat_vip_boxes...); the
+// the page. Each seat section is a group named after its id (seat_vip_boxes, seat_lower_south, seat_upper_east...); the
 // one under the pointer lifts and turns Ngage Blue, the others dim, and the page shows its name and price
 // (src/ui/tickets.js). Drawn by the shared renderer into its host's rectangle (offscreen, composited), faded with the
 // revenue scene it sits in (that scene's opacity).
 import * as THREE from 'three';
+import { loadStadium } from './stadiumAsset.js';
 
+const UPPER_Y = 6.8;   // world height between the lower bowl (to ~6.5 m) and the upper one (from ~6.5 m), for seats and railings
+const UPPER_SEAT = 10.8; // the upper bowl's seating starts here: below it is its front wall behind the hoardings (sponsor panels, LED fascia), not seats
 const C = {
   led: 0x05070b, glass: 0x8fb4e8, goal: 0xc9d0dc,
   ground: 0x07090d, boards: 0x1c2433, ice: 0x13233a, lines: 0x007bff, marks: 0xc9d0dc, structure: 0x141a24,
-  seat: 0x3a465c, seatDim: 0x161c26, hot: 0x007bff,
+  seat: 0x3a465c, seatDim: 0x161c26, hot: 0x007bff, chair: 0x4b5a74, rail: 0x2a3446,
 };
 
 // the ice: an IIHF rink (60 x 30 m, the model's own size) drawn on a canvas over the ice mesh's 0..1 UVs; dark ice in the
@@ -71,32 +74,111 @@ export function createTicketStadium(stage, { reduced, colors = {} }) {
 
   const model = new THREE.Group();
   scene.add(model);
-  const tiers = new Map(); // id -> { mesh, mat, lift, hot, centre }
+  const tiers = new Map(); // id -> { group, mats, hot, dim, centre, tone }
+  const picks = [];        // the meshes the pointer can hit (each section's bowl and aisle pieces)
   let ready = false, loading = false;
+  // which price section a point belongs to (three's axes: x along the rink, z across it, north = -z): beyond the rink's
+  // sides = north / south, beyond its ends = east / west, split diagonally from the rink corners; the whole lower north
+  // tier is the VIP boxes
+  const section = (x, z, upper) => {
+    const y = -z;
+    if (Math.abs(y) - 15 > Math.abs(x) - 30) {
+      if (!upper && y > 0) return 'seat_vip_boxes';
+      return (upper ? 'seat_upper_' : 'seat_lower_') + (y > 0 ? 'north' : 'south');
+    }
+    return (upper ? 'seat_upper_' : 'seat_lower_') + (x > 0 ? 'east' : 'west');
+  };
+  const tierOf = (id) => {
+    let t = tiers.get(id);
+    if (!t) {
+      const group = new THREE.Group(); group.name = id; model.add(group);
+      const mat = new THREE.MeshStandardMaterial({ color: C.seat, roughness: 0.85, metalness: 0.05, flatShading: true });
+      const seatMat = new THREE.MeshStandardMaterial({ color: C.chair, roughness: 0.7, metalness: 0.05, flatShading: true });
+      t = { group, mats: [mat, seatMat], hot: 0, dim: 0, sum: new THREE.Vector3(), n: 0, top: -Infinity, centre: new THREE.Vector3(),
+        tone: new THREE.Color(colors[id] || C.hot).multiplyScalar(0.7) };   // tone: its own colour (a little deeper, not glaring), shown when it is hovered
+      tiers.set(id, t);
+    }
+    return t;
+  };
+  // split a mesh's triangles into its sections (by each triangle's centre, in world space); the pieces share its vertex
+  // buffers, each with its own index, and go into their section's group (so they lift and colour with it)
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  // upperOf(y): true = upper tier, false = lower, null = not seating (stays put in the still material)
+  const split = (o, upperOf, mat, pick, measure, still) => {
+    o.updateWorldMatrix(true, false);
+    const g = o.geometry, pos = g.attributes.position, idx = g.index, mw = o.matrixWorld;
+    const n = idx ? idx.count : pos.count, at = (i) => (idx ? idx.getX(i) : i);
+    const out = new Map();
+    for (let i = 0; i < n; i += 3) {
+      a.fromBufferAttribute(pos, at(i)).applyMatrix4(mw); b.fromBufferAttribute(pos, at(i + 1)).applyMatrix4(mw); c.fromBufferAttribute(pos, at(i + 2)).applyMatrix4(mw);
+      const cx = (a.x + b.x + c.x) / 3, cy = (a.y + b.y + c.y) / 3, cz = (a.z + b.z + c.z) / 3;
+      const up = upperOf(cy), id = up === null ? '' : section(cx, cz, up);
+      let l = out.get(id); if (!l) out.set(id, (l = []));
+      l.push(at(i), at(i + 1), at(i + 2));
+      if (measure && id) { const t = tierOf(id); t.sum.x += cx; t.sum.z += cz; t.n++; t.top = Math.max(t.top, a.y, b.y, c.y); }
+    }
+    const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); mw.decompose(p, q, sc);
+    out.forEach((list, id) => {
+      const t = id ? tierOf(id) : null;
+      const geo = new THREE.BufferGeometry();
+      for (const k in g.attributes) geo.setAttribute(k, g.attributes[k]);
+      geo.setIndex(list);
+      const m = new THREE.Mesh(geo, t ? mat(t) : still); m.name = id || o.name;
+      m.position.copy(p); m.quaternion.copy(q); m.scale.copy(sc);
+      if (!t) { model.add(m); return; }
+      t.group.add(m);
+      if (pick) { m.userData.tier = id; picks.push(m); }
+    });
+  };
   const load = async () => {
     if (loading) return;
     loading = true;
     try {
-      const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
-      const gltf = await new GLTFLoader().loadAsync('/revenue/hockey-arena.glb');
-      gltf.scene.traverse((o) => {
-        if (!o.isMesh) return;
+      const gltf = { scene: await loadStadium('hockey') };   // the site's stadium in its ice hockey state (stadiumAsset.js), no fans or players
+      gltf.scene.updateMatrixWorld(true);
+      const meshes = [];
+      gltf.scene.traverse((o) => { if (o.isMesh) meshes.push(o); });
+      const lit = (color, k) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: k, roughness: 0.8, flatShading: true });
+      const steel = new THREE.MeshStandardMaterial({ color: C.rail, roughness: 0.5, metalness: 0.4, flatShading: true });
+      const stairs = lit(C.lines, 0.9);
+      const wall = new THREE.MeshStandardMaterial({ color: C.structure, roughness: 0.85, metalness: 0.05, flatShading: true });
+      for (const o of meshes) {
         const n = o.name;
-        const tier = n.startsWith('seat_');
-        const color = tier ? C.seat : n === 'bowl_structure' ? C.structure : n === 'concourse' ? C.ground : n === 'rink_boards' ? C.boards
-          : n === 'led_ribbon' ? C.led : n === 'accent_blue' ? C.lines : n === 'glass' ? C.glass : n === 'rink_goals' ? C.goal : n === 'rink_ice' ? 0xffffff : C.ground;
-        const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.05, flatShading: n !== 'rink_ice' });
-        if (n === 'rink_ice') { o.geometry.computeVertexNormals(); const t = rinkTexture(); mat.map = t; mat.emissiveMap = t; mat.emissive.set(0xffffff); mat.emissiveIntensity = 0.5; mat.roughness = 0.95; mat.metalness = 0; }   // matte: no glare from the lights
-        if (n === 'led_ribbon' || n === 'accent_blue') { mat.emissive.set(C.lines); mat.emissiveIntensity = n === 'accent_blue' ? 0.8 : 0.18; }
-        if (n === 'glass') { mat.transparent = true; mat.opacity = 0.12; mat.depthWrite = false; }
-        o.material = mat;
-        if (tier) {
-          o.geometry.computeBoundingBox();
-          const centre = o.geometry.boundingBox.getCenter(new THREE.Vector3()); centre.y = o.geometry.boundingBox.max.y;
-          tiers.set(n, { mesh: o, mat, lift: 0, hot: 0, dim: 0, base: o.position.y, centre, tone: new THREE.Color(colors[n] || C.hot).multiplyScalar(0.7) });   // tone: its own colour (a little deeper, not glaring), shown when it is hovered
+        // the seating: both bowls and their aisle steps split into the price sections (pickable); the seats, stair lights and
+        // railings on them follow their section
+        if (/^SM_(Bowl|AisleSteps)_(Lower|Upper)$/.test(n)) { const up = n.endsWith('Upper'); split(o, (y) => (up ? (y < UPPER_SEAT ? null : true) : false), (t) => t.mats[0], true, n.startsWith('SM_Bowl'), wall); o.removeFromParent(); continue; }
+        if (/^SM_StairLights_/.test(n)) { const up = n.endsWith('Upper'); split(o, (y) => (up ? (y < UPPER_SEAT ? null : true) : false), () => stairs, false, false, stairs); o.removeFromParent(); continue; }
+        if (n === 'SM_Railings') { split(o, (y) => (y > UPPER_SEAT ? true : y < UPPER_Y ? false : null), () => steel, false, false, steel); o.removeFromParent(); continue; }
+        if (o.isInstancedMesh) {   // the seats (one instanced chair): an instanced mesh per section
+          const by = new Map(), m4 = new THREE.Matrix4();
+          for (let i = 0; i < o.count; i++) {
+            o.getMatrixAt(i, m4); m4.premultiply(o.matrixWorld);
+            a.setFromMatrixPosition(m4);
+            const id = section(a.x, a.z, a.y > UPPER_Y);
+            let l = by.get(id); if (!l) by.set(id, (l = [])); l.push(m4.clone());
+          }
+          by.forEach((list, id) => {
+            const t = tierOf(id);
+            const im = new THREE.InstancedMesh(o.geometry, t.mats[1], list.length);
+            list.forEach((m, i) => im.setMatrixAt(i, m));
+            t.group.add(im);
+          });
+          o.removeFromParent(); continue;
         }
-      });
+        if (n === 'IceHockey_CenterIce_Logo') { o.visible = false; continue; }   // the canvas ice has its own centre mark
+        const role = n === 'IceHockey_Rink_Ice' ? 'ice' : n === 'IceHockey_Rink_Boards' ? 'boards' : /Goal/.test(n) ? 'goal'
+          : n === 'SM_Glass_Barriers' || n === 'IceHockey_Rink_Glass_Fence' ? 'glass' : n === 'SM_LED_Accent_Blue' || /Emblem/.test(n) ? 'accent'
+          : /LED|Sponsor/.test(n) ? 'led' : /Concourse_Mid|Walkway|Floor_Rinkside/.test(n) ? 'ground' : 'structure';
+        const color = { ice: 0xffffff, boards: C.boards, goal: C.goal, glass: C.glass, accent: C.lines, led: C.led, ground: C.ground, structure: C.structure }[role];
+        const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.05, flatShading: role !== 'ice' });
+        if (role === 'ice') { const t = rinkTexture(); mat.map = t; mat.emissiveMap = t; mat.emissive.set(0xffffff); mat.emissiveIntensity = 0.5; mat.roughness = 0.95; mat.metalness = 0; }   // matte: no glare from the lights
+        if (role === 'led' || role === 'accent') { mat.emissive.set(C.lines); mat.emissiveIntensity = role === 'accent' ? 0.8 : 0.18; }
+        if (role === 'glass') { mat.transparent = true; mat.opacity = role === 'glass' && /Fence/.test(n) ? 0.08 : 0.12; mat.depthWrite = false; }
+        o.material = mat;
+      }
+      tiers.forEach((t) => t.centre.set(t.sum.x / Math.max(1, t.n), t.top, t.sum.z / Math.max(1, t.n)));
       model.add(gltf.scene);
+      if (import.meta.env.DEV) window.__arena = () => [...tiers].map(([id, t]) => [id, t.n, t.group.children.length]);
       ready = true;
     } catch (e) {
       if (import.meta.env.DEV) console.warn('ticket stadium', e);
@@ -138,7 +220,7 @@ export function createTicketStadium(stage, { reduced, colors = {} }) {
   const outScene = new THREE.Scene();
   outScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), outMat));
   const outCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const hot = new THREE.Color(C.hot), seat = new THREE.Color(C.seat), seatDim = new THREE.Color(C.seatDim);
+  const hot = new THREE.Color(C.hot), chair = new THREE.Color(C.chair), seat = new THREE.Color(C.seat), seatDim = new THREE.Color(C.seatDim);
 
   return {
     // the page's side: listen to the picked section; set one from a button (null = back to the pointer)
@@ -148,7 +230,7 @@ export function createTicketStadium(stage, { reduced, colors = {} }) {
     project(id) {
       const t = tiers.get(id);
       if (!t || !rect) return null;
-      const v = t.mesh.localToWorld(t.centre.clone()).project(camera);
+      const v = t.group.localToWorld(t.centre.clone()).project(camera);
       return { x: rect.left + (v.x * 0.5 + 0.5) * rect.width, y: rect.top + (-v.y * 0.5 + 0.5) * rect.height };
     },
     update({ dt, size }) {
@@ -177,8 +259,8 @@ export function createTicketStadium(stage, { reduced, colors = {} }) {
       if (ptr.inside) {
         ndc.set(ptr.tx, ptr.ty);
         ray.setFromCamera(ndc, camera);
-        const hit = ray.intersectObjects([...tiers.values()].map((t) => t.mesh), false)[0];
-        const id = hit ? hit.object.name : null;
+        const hit = ray.intersectObjects(picks, false)[0];
+        const id = hit ? hit.object.userData.tier : null;
         if (id !== picked) { picked = id; host.style.cursor = id ? 'pointer' : ''; emit(); }
       }
       const on = forced ?? picked;
@@ -186,10 +268,11 @@ export function createTicketStadium(stage, { reduced, colors = {} }) {
         const target = id === on ? 1 : 0;
         t.hot += (target - t.hot) * Math.min(1, dt * 9);
         t.dim += ((on && id !== on ? 1 : 0) - t.dim) * Math.min(1, dt * 6);
-        t.mesh.position.y = t.base + t.hot * 0.9;
+        t.group.position.y = t.hot * 0.9;
         // the usual grey-blue at rest, dimmer when another is picked; the hovered one lifts and turns its own colour
-        t.mat.color.copy(seat).lerp(seatDim, t.dim).lerp(t.tone, t.hot);
-        t.mat.emissive.copy(t.tone); t.mat.emissiveIntensity = t.hot * 0.16;
+        t.mats[0].color.copy(seat).lerp(seatDim, t.dim).lerp(t.tone, t.hot);
+        t.mats[0].emissive.copy(t.tone); t.mats[0].emissiveIntensity = t.hot * 0.16;
+        t.mats[1].color.copy(chair).lerp(seatDim, t.dim).lerp(t.tone, t.hot); t.mats[1].emissive.copy(t.tone); t.mats[1].emissiveIntensity = t.hot * 0.3;
       });
     },
     renderPost(r, size) {

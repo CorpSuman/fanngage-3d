@@ -1,17 +1,15 @@
-# Stadium + field asset (not used yet)
+# The site's stadium
 
-Exported from `rft ball.blend` (collections `Field` and `Stadium` only; no ball, players, benches, cameras or lights).
-glTF / three.js space: Y up, metres, one shared origin (pitch centre). The whole stadium is about 3.6 x 0.9 x 4.6.
+Exported from the user's `Blender Works/Ice_hockey_stadium.blend` (scene Day, its own `glb_lib` text for the EXP_ materials;
+the .blend is never loaded by the site and never saved by the export) by a background Blender script + gltf-transform
+(meshopt, quantised, textures webp <= 1024 px). Loaded by `src/gl/stadiumAsset.js`. Metres, Y up, the pitch centre at the origin.
 
 | file | what |
 | --- | --- |
-| `stadium-field.glb` (1.8 MB) | 39 meshes: stands (concrete, seats, fascia), stadium floor, floodlight gantries + lamps, concourse lamps, banners (2 JPEG textures; the pitchside LED boards' image `T_Banner_Board_FanNgage` is the FanNgage wordmark twice on navy with an Ngage Blue line, rendered from `public/brand/fanngage-logo-white.svg` in background Blender and written into the GLB in place of the original board banner; the stand banners' image is `T_Banner_Stand_FanNgage`, the same wordmark on navy with Ngage Blue lines, swapped in for the old Real Fantasy Teams banner), turf + soil, pitch lines, goals (frames, supports, nets), corner flags, LED boards |
-| `crowd-person.glb` | the one low-poly fan the crowd is made of (30 faces, at the origin) |
-| `crowd-instances.bin` + `.json` | 27,390 fans: float32 x 8 each = x, y, z, yaw (around Y), scale, r, g, b (linear) |
+| `stadium-soccer.glb` (0.9 MB) | soccer state (frame 1): bowl, aisles, voms, railings, stair lights, LED boards/ribbons, roof, facade + N emblems, football pitch, goals, flags. Seat prototype `Seat_Proto` (SM_Seat_LOD1) |
+| `stadium-hockey.glb` (1.0 MB) | ice hockey state (frame 400): the same bowl morphed in (shape keys), rink, boards, glass, goals, no roof. `Seat_Proto` (SM_Seat_LOD0) |
+| `stadium-crowd.glb` (21 KB) | the 12 fan variants (SM_Fan_00..11, vertex coloured, decimated to ~46 faces): `Fan_NN_Proto` |
+| `stadium-instances.bin` + `.json` (380 KB) | every instance as 8 bytes: uint16 x, y, z over the json's box, uint8 heading, uint8 scale (0.8..1.2). Groups `seat_soccer`, `seat_hockey` (19,948 each; the bowl moves between the states) and `fan_00..11` (soccer state, thinned to half: 7,654) |
 
-Notes for when it is used:
-- Crowd: draw with one `THREE.InstancedMesh` (person geometry, count 27390): per instance `compose(position, quaternion from yaw, scale)` and `setColorAt(r, g, b)`.
-- Goal nets are the base grid (the Blender wireframe modifier was left out: 4 MB). Render them with `wireframe: true` or `EdgesGeometry`.
-- Left out: the grass blades (226k geometry-nodes instances) and fog/haze volumes. The turf and crowd colours in Blender are
-  procedural, so `M_Turf` comes through as a plain colour; mowing stripes would need a baked texture or a shader.
-- Palette rule: the banners and crowd colours come from the Blender file (they include orange/red); retint before use.
+No players are exported. The fans are used only where asked for (now: Solutions; Sponsorships has its own stand fans, `public/revenue/sponsorship/stand-fans.*`).
+`stadium-field.glb`, `crowd-person.glb`, `crowd-instances.*` are the previous stadium (rft ball.blend), kept, unused.

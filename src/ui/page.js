@@ -1,10 +1,10 @@
 // Builds the whole page from src/content/content.js. Every message is real HTML; WebGL only decorates it.
 // Flow: [depth stage: hero -> (zoom through the image) -> challenges] -> solutions (a track rising 15deg to the right)
 // -> platform (pass-by) -> key features (pass-by, 3D phone wall) -> revenue -> why -> about -> contact.
-import {
+import { SPORTS_STOP,
   CHAPTERS, NAV, CTA, HERO, CHALLENGES, SOLUTIONS, PLATFORM, FEATURES, REVENUE, WHY, ABOUT, CONTACT, FOOTER, HEADINGS,
 } from '../content/content.js';
-import { challengeGraphic, motionIcon, uiIcon } from './infographics.js';
+import { motionIcon, uiIcon } from './infographics.js';
 import { tunnelArt } from './tunnelArt.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -240,16 +240,20 @@ const crop = `<i class="crop tl"></i><i class="crop tr"></i><i class="crop bl"><
 
 // one icon per challenge, in their order
 const CHALLENGE_ICONS = ['news', 'megaphone', 'heartbreak', 'calendar', 'coins', 'globe', 'apps', 'eyeoff'];
-function challengeCard(it, i) {
+// a challenge as a card in the rounded carousel (src/ui/chalCarousel.js): its icon, number, title and text
+function challengeCard(it, i, n) {
   return `
-    <li><button type="button" class="ccard" data-challenge="${i}" aria-expanded="false" aria-describedby="cc-${i}">
-      <span class="ccard__title"><span class="ccard__icon">${uiIcon(CHALLENGE_ICONS[i])}</span><span>${esc(it.title)}</span></span>
-      <span class="ccard__text" id="cc-${i}">${esc(it.text)}</span>
-    </button></li>`;
+    <li class="ccar__item" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${n}">
+      <article class="chcard">
+        <span class="chcard__top"><span class="chcard__icon">${uiIcon(CHALLENGE_ICONS[i])}</span><span class="chcard__num">${String(i + 1).padStart(2, '0')}</span></span>
+        <h3 class="chcard__title">${esc(it.title)}</h3>
+        <p class="chcard__text">${esc(it.text)}</p>
+      </article>
+    </li>`;
 }
+const CHEVRON = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d < 0 ? 'M14.5 6 8.5 12l6 6' : 'M9.5 6l6 6-6 6'}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 export function buildPage(root) {
-  const half = CHALLENGES.items.length / 2;
   root.innerHTML = `
   <a class="skip" href="#solutions">Skip to content</a>
   <div id="loader" aria-hidden="true">
@@ -267,6 +271,9 @@ export function buildPage(root) {
       ${NAV.slice(1).map((n) => `<a href="${n.href}">${esc(n.label)}</a>`).join('')}
     </nav>
     <a class="btn btn--small" href="${CTA.href}" data-cursor="Let's talk">${esc(CTA.demo)}</a>
+    <button class="sound-toggle" type="button" aria-pressed="false" aria-label="Play music" title="Music">
+      <span class="sound-toggle__bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </button>
     <button class="theme-toggle" type="button" aria-pressed="false" aria-label="Light theme" title="Switch theme">
       <span class="theme-toggle__sun">${uiIcon('sun')}</span><span class="theme-toggle__moon">${uiIcon('moon')}</span>
     </button>
@@ -294,18 +301,20 @@ export function buildPage(root) {
           <p class="hero__scroll" aria-hidden="true"><span></span>Scroll</p>
         </div>
 
+        <div class="sports-layer" aria-hidden="true">
+          <p class="display display--m sports__title">${esc(SPORTS_STOP.title[0])} <em>${esc(SPORTS_STOP.title[1])}</em></p>
+        </div>
+
         <div class="challenges-layer">
           <header class="challenges__head">
             <h2 class="display display--m"><em>${esc(HEADINGS.challenges[0])}</em> ${esc(HEADINGS.challenges[1])}</h2>
             <p class="aside">${esc(CHALLENGES.intro)}</p>
           </header>
-          <div class="challenges__grid">
-            <ol class="ccol ccol--left">${CHALLENGES.items.slice(0, half).map((it, i) => challengeCard(it, i)).join('')}</ol>
-            <figure class="infographic">
-              ${challengeGraphic()}
-              <figcaption class="infographic__cap" aria-live="polite">Hover a challenge to see it</figcaption>
-            </figure>
-            <ol class="ccol ccol--right">${CHALLENGES.items.slice(half).map((it, i) => challengeCard(it, i + half)).join('')}</ol>
+          <div class="ccar" role="region" aria-roledescription="carousel" aria-label="Challenges" data-hscroll>
+            <button type="button" class="ccar__btn ccar__btn--prev" aria-label="Previous challenge">${CHEVRON(-1)}</button>
+            <div class="ccar__view"><ol class="ccar__ring">${CHALLENGES.items.map((it, i) => challengeCard(it, i, CHALLENGES.items.length)).join('')}</ol></div>
+            <button type="button" class="ccar__btn ccar__btn--next" aria-label="Next challenge">${CHEVRON(1)}</button>
+            <p class="ccar__count" aria-live="polite"><span class="cur">01</span> / ${String(CHALLENGES.items.length).padStart(2, '0')}</p>
           </div>
         </div>
       </div>

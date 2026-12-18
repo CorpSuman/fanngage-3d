@@ -11,10 +11,10 @@ import * as THREE from 'three';
 import { loadStadiumModel } from './stadium.js';
 import { theme } from '../ui/theme.js';
 
-const BOARD_X = -0.9595;                 // the west board's face (stadium units, 1 = about 23.5 m; boards y -0.114..-0.089)
-const BOARD_Y0 = -0.114, BOARD_Y1 = -0.089;
-const UV_ASPECT = 16;                    // one repeat of the board texture is 16 x 1 (0.4 long, 0.025 high)
-const EYE = 0.072;                       // camera height above the grass (about 1.7 m)
+const BOARD_X = -0.994;                  // the west board's face (stadium units, 1 = about 37.6 m; boards y -0.105..-0.079, grass -0.112)
+const BOARD_Y0 = -0.105, BOARD_Y1 = -0.0786;
+const UV_ASPECT = 33.6;                  // one repeat of the boards' UVs is 33.6 x 1 (the ring is 11 repeats round, 1 m high)
+const EYE = 0.063;                       // camera height above the boards' foot (about 1.7 m above the grass)
 const CAM = [0.2, 0.3];                   // camera: distance out from the board, and along it (+z)
 const CAM_NARROW = [0.24, 0.24];
 const LOOK_Z = 0.02, LOOK_UP = 0.026;    // it looks at the board this far along, this high above its top (board low in frame)
@@ -27,6 +27,7 @@ const RIM = 0.12;                        // faint light blue glow in the reveal'
 const SAT = 0.45;                        // the boards' colour saturation (1 = as the banners); everything else is blue
 const OPACITY = 0.55;                    // the whole scene over the page (the reveal stays at this too)
 const AWAY = 0.4;                        // opacity of the pitch and stand against the boards (drawn like Solutions' stadium)
+const FAN_FWD = 0.009;                   // the stand fans stand this far in front of their seat (about 0.35 m)
 const PAR = 0.035;                       // the pointer's turn (radians)
 const SEATS = 0.35;                      // the empty seats (the fans removed): light grey, glowing this much so the rows read
 const PLUS = 7;                          // dollar signs per click
@@ -145,7 +146,9 @@ function hueShift(material) {
 // detail: near = full models and 1024 px textures, mid, far) instanced on the seats the camera sees (stand-fans.bin: x, y,
 // z, yaw, scale, variant, lod per fan; names in stand-fans.json, meshes named <lod>_<variant>). Each fan gets its own
 // clothing hue so the repeated models read as different people
-async function standFans() {
+// seats: the new stadium's seat positions (in the stadium group's space): each fan is moved onto the nearest free one, as
+// they were placed on the old model's rows
+async function standFans(seats, floorAt) {
   const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
   const base = '/revenue/sponsorship/stand-fans';
   const [gltf, meta, bin] = await Promise.all([
@@ -154,6 +157,23 @@ async function standFans() {
     fetch(`${base}.bin`).then((r) => r.arrayBuffer()),
   ]);
   const d = new Float32Array(bin), st = meta.stride;
+  if (seats?.length) {
+    const used = new Uint8Array(seats.length);
+    for (let i = 0; i < meta.count; i++) {
+      const k = i * st, x = d[k], y = d[k + 1], z = d[k + 2];
+      let best = -1, bd = Infinity;
+      for (let j = 0; j < seats.length; j++) {
+        if (used[j]) continue;
+        const sp = seats[j], dd = (sp.x - x) ** 2 + (sp.z - z) ** 2 + 0.5 * (sp.y - y) ** 2;
+        if (dd < bd) { bd = dd; best = j; }
+      }
+      if (best < 0) continue;
+      used[best] = 1;
+      // standing on the tread just in front of the chair (towards the pitch, +x in the west stand), on its real floor
+      const fx = seats[best].x + FAN_FWD, fz = seats[best].z;
+      d[k] = fx; d[k + 2] = fz; d[k + 1] = floorAt?.(fx, seats[best].y, fz) ?? seats[best].y;
+    }
+  }
   const group = new THREE.Group();
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const lods = meta.lods || ['near'];
@@ -205,31 +225,47 @@ export function createSponsorBoards(stage, { reduced, boards }) {
     loading = true;
     try {
       const [st, tex] = await Promise.all([
-        loadStadiumModel(),
+        loadStadiumModel(),   // its own audience: the previous hand-placed stand fans (asked for), not the .blend's crowd; no players
         bannerStrip(boards.map((b) => b.src), renderer.capabilities.maxTextureSize),
       ]);
       tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
       // its own board material (the copy shares the others' materials): the banner strip, lit from within
       let led = null;
       st.traverse((o) => {
-        if (!o.isMesh || o.material?.name !== 'M_BoardLED') return;
+        if (!o.isMesh || o.name !== 'SM_LED_Boards_Rinkside') return;   // the pitchside LED boards (one ring)
         if (!led) { led = o.material.clone(); led.map = tex; led.emissiveMap = tex; led.emissive?.set(0xffffff); led.emissiveIntensity = 0.7; led.needsUpdate = true; }
         o.material = led;
         o.layers.enable(1);
         boardMeshes.push(o);
       });
-      // the stadium's own crowd out; in its place the Loyalty fans (fan_1..fan_4 and the Spanish fan's bust), only in the
-      // part of the west stand this view sees (placed in Blender, rft ball.blend's SM_Crowd_Sponsor)
-      const crowd = [];
-      st.traverse((o) => { if (o.isInstancedMesh) crowd.push(o); });
-      crowd.forEach((o) => o.removeFromParent());
-      try { st.add(await standFans()); } catch (e) { if (import.meta.env.DEV) console.warn('stand fans', e); }
+      // the audience: the previous stand fans (fan_1..fan_4 and the Spanish fan, only in the part of the west stand this view
+      // sees), moved onto the new stadium's seats there
+      try {
+        st.updateMatrixWorld(true);
+        const seats = [], mm = new THREE.Matrix4(), v = new THREE.Vector3(), inv = new THREE.Matrix4().copy(st.matrixWorld).invert();
+        st.traverse((o) => {
+          if (!o.isInstancedMesh || o.name !== 'Seats_Instanced') return;
+          for (let i = 0; i < o.count; i++) {
+            o.getMatrixAt(i, mm); v.setFromMatrixPosition(mm).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
+            if (v.x < 0) seats.push(v.clone());   // the west stands only
+          }
+        });
+        // the floor under a spot: a ray down from a little above it onto the bowl's treads
+        const bowl = [], ray = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0), o3 = new THREE.Vector3();
+        st.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && /^SM_(Bowl|AisleSteps|Parapet)/.test(o.name)) bowl.push(o); });
+        const floorAt = (x, y, z) => {
+          ray.set(o3.set(x, y + 0.03, z), dn); ray.far = 0.08;
+          const hit = ray.intersectObjects(bowl, false).find((h) => !h.face || h.face.normal.y > -0.5);
+          return hit ? hit.point.y : null;
+        };
+        st.add(await standFans(seats, floorAt));
+      } catch (e) { if (import.meta.env.DEV) console.warn('stand fans', e); }
       // the seats lighter (their own copy of the material) so the rows read in the blue
       let seats = null;
       st.traverse((o) => {
         if (!o.isMesh) return;
         const ms = Array.isArray(o.material) ? o.material : [o.material];
-        const i = ms.findIndex((mm) => mm?.name === 'M_StandSeats');
+        const i = ms.findIndex((mm) => mm?.name === 'M_Seat');
         if (i < 0) return;
         if (!seats) {
           seats = ms[i].clone();

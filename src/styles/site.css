@@ -116,7 +116,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* ---------- top bar, theme toggle, chapter dots ---------- */
 .topbar {
   position: fixed; inset: 0 0 auto 0; z-index: 20; height: 76px;
-  display: grid; grid-template-columns: 1fr 1fr auto auto; align-items: center; gap: 28px; padding: 0 var(--m);
+  display: grid; grid-template-columns: 1fr 1fr auto auto auto; align-items: center; gap: 28px; padding: 0 var(--m);
   background: linear-gradient(var(--bar), transparent); transition: background 0.6s;
 }
 .topbar__logo img { height: 14px; width: auto; }
@@ -128,6 +128,17 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .theme-toggle { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--hair); display: grid; place-items: center; transition: background 0.3s, border-color 0.3s; }
 .theme-toggle:hover { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .theme-toggle .ui-icon { width: 18px; height: 18px; }
+/* the background music's on/off button (src/ui/music.js): four bars, dancing while it plays, flat when muted */
+.sound-toggle { margin-right: -16px; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--hair); display: grid; place-items: center; transition: background 0.3s, border-color 0.3s, color 0.3s; }
+.sound-toggle:hover { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.sound-toggle__bars { display: flex; align-items: center; gap: 2px; height: 14px; }
+.sound-toggle__bars i { width: 2px; height: 3px; border-radius: 1px; background: currentColor; transition: height 0.4s; }
+.sound-toggle.is-on .sound-toggle__bars i { animation: soundBar 1s ease-in-out infinite alternate; }
+.sound-toggle.is-on .sound-toggle__bars i:nth-child(2) { animation-delay: -0.4s; animation-duration: 0.8s; }
+.sound-toggle.is-on .sound-toggle__bars i:nth-child(3) { animation-delay: -0.7s; animation-duration: 1.15s; }
+.sound-toggle.is-on .sound-toggle__bars i:nth-child(4) { animation-delay: -0.2s; animation-duration: 0.9s; }
+@keyframes soundBar { from { height: 3px; } to { height: 14px; } }
+@media (prefers-reduced-motion: reduce) { .sound-toggle.is-on .sound-toggle__bars i { animation: none; height: 10px; } }
 .theme-toggle__sun { display: grid; }
 .theme-toggle__moon, [data-theme='light'] .theme-toggle__sun { display: none; }
 [data-theme='light'] .theme-toggle__moon { display: grid; }
@@ -627,7 +638,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* ---------- narrow screens: the depth and track flows become a plain column ---------- */
 @media (max-width: 900px) {
-  .topbar { grid-template-columns: 1fr auto auto; height: 64px; gap: 14px; }
+  .topbar { grid-template-columns: 1fr auto auto auto; height: 64px; gap: 14px; }
+  .sound-toggle { margin-right: 0; }
   .topbar__nav, .topbar__chapter, .dots { display: none; }
   .opener, .challenges__head { grid-template-columns: 1fr; }
   .hero__copy { max-width: 100%; }
@@ -1458,3 +1470,63 @@ html.no-webgl .galaxy__stage { display: none; }
 @keyframes pc-shine-h { from { transform: translateX(-80%); } to { transform: translateX(80%); } }
 @keyframes pc-turn { from { transform: rotateY(0); } to { transform: rotateY(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pcard, .pcard:hover { transition: none; } .pcard__shine, .pcard:hover .pcard__body { animation: none !important; } }
+
+/* ---------- the Challenges as a rounded carousel (src/ui/chalCarousel.js): glass cards on an arc, round arrow buttons; the
+   landed stadium shows its top under it at the bottom of the screen, like the Global Reach globe (hero.js LAND_*) ---------- */
+@media (min-width: 901px) {
+  /* room at the foot for the stadium (hero.js: LAND_W 0.9 x its aspect 0.379 x LAND_SHOW 0.7 of the width), a little overlapped */
+  .challenges-layer { padding-bottom: 27vh; }   /* the stadium's top sits at 30% of the screen's height (hero.js LAND_TOP_H) */
+}
+/* the stop in the middle of the hero -> Challenges move: the stadium as an ice hockey arena, this heading above it (depth.js) */
+.sports-layer { position: absolute; inset: 0; display: grid; justify-items: center; align-content: start; padding-top: 13vh; pointer-events: none; opacity: 0; visibility: hidden; }
+.sports__title { text-align: center; white-space: nowrap; font-size: clamp(40px, 5.4vw, 96px); line-height: 0.92; }
+@media (max-width: 900px) { .sports-layer { display: none; } }
+.ccar { --cw: clamp(260px, 25vw, 370px); position: relative; align-self: center; display: grid; justify-items: center; gap: 18px; min-height: 0; }
+/* --gp: room above and below the cards inside the side-fade mask (a mask clips to the box), so the active card's glow is not cut;
+   taken back by negative margins, so the layout does not move */
+.ccar__view { --gp: 80px; position: relative; width: 100vw; margin: calc(var(--gp) * -1) calc(50% - 50vw); padding-block: var(--gp); box-sizing: border-box; height: calc(clamp(230px, 30vh, 290px) + var(--gp) * 2); perspective: 1500px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24%, #000 76%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 24%, #000 76%, transparent 100%); perspective-origin: 50% calc(var(--gp) + (100% - var(--gp) * 2) * 0.4); touch-action: pan-y; cursor: grab; user-select: none; }
+.ccar__view:active { cursor: grabbing; }
+.ccar__ring { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; transform-style: preserve-3d; }
+.ccar__item { position: absolute; left: 50%; top: 50%; width: var(--cw); will-change: transform, opacity; backface-visibility: hidden; }
+.chcard {
+  display: grid; gap: 12px; align-content: start; min-height: clamp(200px, 26vh, 250px); padding: 24px 26px 26px; border-radius: 24px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--fg) 9%, transparent), color-mix(in srgb, var(--fg) 3%, transparent));
+  border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
+  box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.7);
+  transition: border-color 0.6s var(--ease), box-shadow 0.6s var(--ease);
+}
+.ccar__item:not(.is-active) .chcard { cursor: pointer; }
+.ccar__item.is-active .chcard { border-color: color-mix(in srgb, var(--accent) 55%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent), 0 26px 70px -28px color-mix(in srgb, var(--accent) 55%, transparent); }
+.chcard__top { display: flex; align-items: center; justify-content: space-between; }
+.chcard__icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
+.chcard__icon .ui-icon { width: 22px; height: 22px; stroke-width: 1.8; }
+.chcard__num { font: 500 12px/1 var(--text); letter-spacing: 0.16em; color: var(--fg-soft); }
+.chcard__title { margin: 4px 0 0; font-family: var(--display); font-variation-settings: 'wdth' 70; font-stretch: 70%; font-weight: 700; text-transform: uppercase; font-size: clamp(20px, 1.7vw, 27px); line-height: 1.02; color: var(--fg); }
+.chcard__text { margin: 0; font-size: 14px; line-height: 1.55; color: var(--fg); opacity: 0.78; }
+/* the arrows: round blue glass buttons beside the current card */
+.ccar__btn {
+  position: absolute; top: calc(clamp(230px, 30vh, 290px) / 2); z-index: 200; translate: 0 -50%;
+  width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; color: #fff;
+  background: radial-gradient(circle at 35% 30%, rgba(120, 175, 255, 0.55), rgba(0, 123, 255, 0.32) 55%, rgba(0, 70, 170, 0.35));
+  border: 1px solid rgba(150, 195, 255, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -8px 16px rgba(0, 40, 120, 0.35), 0 10px 30px -10px rgba(0, 123, 255, 0.7);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease), background 0.35s;
+}
+.ccar__btn svg { width: 24px; height: 24px; }
+.ccar__btn--prev { left: calc(50% - var(--cw) * 1.66 - 29px); }   /* in the gap past the first side card (chalCarousel.js GAP) */
+.ccar__btn--next { left: calc(50% + var(--cw) * 1.66 - 29px); }
+.ccar__btn:hover { transform: scale(1.07); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -8px 16px rgba(0, 40, 120, 0.3), 0 12px 36px -8px rgba(0, 123, 255, 0.9); }
+.ccar__btn:active { transform: scale(0.96); }
+.ccar__btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.ccar__count { margin: 0; font: 500 12px/1 var(--text); letter-spacing: 0.18em; color: var(--fg-soft); }
+.ccar__count .cur { color: var(--fg); }
+@media (max-width: 900px) {
+  .ccar { --cw: min(78vw, 340px); grid-template-columns: auto auto auto; grid-template-areas: 'view view view' 'prev count next'; align-items: center; column-gap: 22px; }
+  .ccar__view { grid-area: view; height: calc(280px + var(--gp) * 2); -webkit-mask-image: none; mask-image: none; }
+  .ccar__btn { position: static; translate: none; width: 48px; height: 48px; }
+  .ccar__btn--prev { grid-area: prev; } .ccar__btn--next { grid-area: next; } .ccar__count { grid-area: count; }
+  .chcard { min-height: 230px; }
+}

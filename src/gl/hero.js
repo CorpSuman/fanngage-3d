@@ -26,17 +26,34 @@ const LAYERS = [
 // shot straight down (el 89.5, dist 9, the pitch upright), the stadium kept about one size in frame (the page does the
 // zooming), centred on its optical axis. Each frame is the middle 1600 x 1000 of
 // a 2812 x 1380 render, so a picture-uv offset from the stadium's axis point (ZC) maps to frame uv by SEQ_K.
-const SEQ = { n: 40, src: (i) => `/hero/seq/s_${String(i).padStart(2, '0')}.webp` };
+const SEQ = { n: 91, src: (i) => `/hero/seq/s_${String(i).padStart(2, '0')}.webp` };
 const ZC = [0.67, 0.765];                     // the stadium's axis point in picture uv (the hero render's lens shift)
 const SEQ_K = [2812 / 1600, 1380 / 1000];
-const ROOF_W = 700 / 2812;                    // the stadium's (roof's) width in the end frame, as a share of the full render width
+// the end frame (s_39): the new soccer stadium (Stadium_Soccer_Initial.glb) from its long side, low (el 20, az 90), measured from
+// its alpha in the 1600 x 1000 frame (aim point at its centre): 1097 x 416 px, its roof's top 216 px above the aim point
+const ROOF_W = 1097 / 2812;                   // the stadium's width in the end frame, as a share of the full render width
+const LAND_TOP = 216 / 1097;                  // how far its top is above the aim point, in its widths
 const ST_SCALE = 0.86;                        // landed: the stadium's size against the infographic (chalScenes.js and site.css --st-k match)
 const PITCH_W = 0.47;                         // the pitch's width in the end frame, as a share of the stadium's: the infographic
                                               // sits in the pitch (its box is the pitch's width; the stadium is sized round it)
-const ST_DIM = 0.75;                          // and how bright it stays under the cards
-const ST_ASPECT = 869 / 700;                   // the stadium's height / width in the end frame (seen from the top)
-const EDGE_FADE = '0.5';                      // landed: where its all-round fade starts (0 = its middle, 1 = its edges' middles)
-const POOL = '0.75';                          // strength of the faint pool of light under the landed stadium
+const ST_DIM = 1.0;                           // and how bright it stays under the cards
+const ST_ASPECT = 416 / 1097;                  // the stadium's height / width in the end frame (seen from its long side)
+const EDGE_FADE = '0.5';                      // (the old landing's all-round oval fade, no longer used)
+// landed: placed like the Global Reach globe (reachGlobe.js), low in the Challenges: LAND_W of the screen's width wide,
+// centred, with only its top LAND_SHOW of its height on screen at the bottom; it fades out downwards (LAND_FADE: its
+// opacity at the screen's foot) and a little at its far sides
+const LAND_W = 0.9, LAND_SHOW = 0.7, LAND_FADE = '0.45';
+const LAND_TOP_H = 0.3;                        // landed: the stadium's top at this share of the screen's height above its foot
+// The move (seq frames from Ice_hockey_stadium.blend, render_seq.py): frame 0 the hero view, frame (n-1)/2 the ice hockey
+// arena seen from its end (the scroll stop in the middle), the last frame the soccer stadium from its long side (az 270).
+// Per key frame: the stadium's width as a share of the 2812 px render, the frame centre (aim point) below its top in its
+// widths, its height / width, the frame centre right of its middle in its widths (measured from the frames' alpha)
+const MID = { share: 0.2799, top: 0.2662, aspect: 0.5184, cx: -0.0019 };
+const MID_W = 0.5, MID_H = 0.5;               // the mid stop: at most this share of the screen wide / high, its middle at MID_Y
+const MID_Y = 0.42;                            // (of the screen's height, from the foot)
+const FLYX = '2.5';                            // the near layers' extra zoom in the fly-in
+const LIGHTS = { dim: 0.45, t: [0.08, 0.16, 0.3, 0.38, 0.52, 0.75] }; // landing: the stadium dims on the approach, then its lights blink on (s)
+const POOL = '0.0';                           // strength of the faint pool of light under the landed stadium
 // the end camera (StadiumCam frame 40, Blender units): position, tilt from straight down, lens (sensor 36 mm)
 export const CAM_END = { pos: [0, -0.0785, 9.0997], tilt: (0.5 * Math.PI) / 180, lens: 19.9432 };
 const GROUND_Z = '-0.154';                    // the ground's height (the stadium's foot) in Blender units
@@ -47,16 +64,22 @@ export const groundState = { on: 0 };
 // the hand-over to the Solutions stadium (stadium.js): once landed (on), where the full render frame of the stadium's end
 // camera sits on screen (NDC: x_screen = kx * x_render + tx) and how far the Solutions section has come up (hand, 0..1)
 export const landState = { on: 0, hand: 0, kx: 1, ky: 1, tx: 0, ty: 0, live: 0, liveReady: 0 }; // live: how far the landed frames have handed over to the live 3D stadium (stadium.js, liveReady once loaded)         // how much the landed floor shows (gridScan.js steps back as it comes)
-const HERO_LOW = '0.35';                      // in the hero, its opacity at the foot (blending into the painted stadium)
+// the hero stadium on hover (picture px, y down): its roof opening, the light gain, how rare the camera flashes are, the
+// haze of light over it and its strength; eased in GLOW.in s, out GLOW.out s
+const GLOW = { bowl: 'vec2(1730.0, 285.0)', half: 'vec2(405.0, 218.0)', gain: '1.55', flashes: '0.985',
+  haze: 'vec2(1730.0, 240.0)', hazeR: 'vec2(600.0, 340.0)', hazeK: '0.2', in: 0.5, out: 0.9 };
+const ST_FIT = ['1.015', '1.030'];              // the hero stadium's stretch onto the painted one (x, y; see layer())
+const HERO_LOW = '0.2';                       // in the hero, its opacity at the very foot (blending into the picture under it)
+const HERO_FOOT = ['0.10', '0.17'];           // the fade's band in the layer's height (0 = its bottom): only the stadium's base and floor
 // the hand-over to the Solutions stadium, in shares of it: first this picture turns into the Solutions blue in place (and
 // its floor goes), then it gives way to the 3D stadium, drawn the same way under it; only then does that one move
 export const HAND_OP = 0.85;                   // the Solutions stadium's opacity as it takes over
 // (long and overlapping, so the colour never jumps), while it slowly grows by HAND_GROW and sinks HAND_DROP of the screen
 const DUO0 = 0.02, DUO1 = 0.38, SWAP0 = 0.18, HAND_FADE = 0.5;
 const HAND_GROW = 0.22, HAND_DROP = 0.08;
-const DUO_K = (0.55).toFixed(3), DUO_G = (1.5).toFixed(3); // its brightness and contrast in that look (to match the live one)
+const DUO_K = (0.9).toFixed(3), DUO_G = (1.1).toFixed(3); // its brightness and contrast in that look (to match the live one)
 const LIVE_T = 0.45;
-const LOOK_K = (0.95).toFixed(3), LOOK_G = (2.6).toFixed(3); // its brightness and contrast in the Challenges (navy with bright lines, as the live one), easing to DUO_K/DUO_G on the hand-over
+const LOOK_K = (1.7).toFixed(3), LOOK_G = (1.7).toFixed(3); // its brightness and contrast in the Challenges (navy with bright lines, as the live one), easing to DUO_K/DUO_G on the hand-over
 //              // its brightness in the Challenges (as the live one looks there), easing to DUO_K on the hand-over
 const LOOK0 = 0.8;                            // share of the travel after which the stadium turns into the Solutions' blue look
 const FLY_T = 0.3;                            // share of the scroll move spent flying in past the fans (nothing fades yet)
@@ -95,6 +118,7 @@ uniform vec4 uR[5];
 uniform float uD[5];
 uniform float uOn[5];
 uniform vec2 uRes, uMouse;
+uniform float uGlow;                                          // hero: the pointer is on the stadium, it comes alive (0..1)
 uniform float uCloudOn, uImgAspect, uReveal, uZoom, uFade, uIntro, uTime, uLight, uInkOn;
 uniform vec3 uBg;
 
@@ -113,7 +137,7 @@ vec2 layerUv(vec2 uv, float d, vec2 m) {
   vec2 zc = vec2(0.64, 0.46);
   float z = 1.0 + (uZoom - 1.0) * (0.7 + d * 0.6);
   vec2 p = zc + (uv - zc) / z;
-  float zt = pow(uZ, 1.0 + d * 1.6);
+  float zt = pow(uZ, 1.0 + d * 1.6) * pow(1.0 + uFly * ${FLYX}, max(0.0, d - 0.06) * 3.0); // layers nearer than the stadium rush past in the fly-in
   p = uZc + (p - uPan) / zt;
   return p + m * (d - 0.3);
 }
@@ -159,6 +183,7 @@ vec4 seqLayer(vec2 uv, vec2 m) {
   }
   if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return vec4(0.0);
   vec4 c = mix(texture2D(uSeqA, q), texture2D(uSeqB, q), uSeqMix);
+  c.rgb *= c.a;                                               // (uploaded straight: premultiplied here, not on the CPU)
   if (ck > 0.001) c.rgb = chalLook(c.rgb, c.a, sl, ci, ck);
   return c;
 }
@@ -166,9 +191,9 @@ vec4 seqLayer(vec2 uv, vec2 m) {
 // from the picture: smooth, unlit, blue-grey areas low in the frame), so the city, roads and car park stay put.
 // In the clouds the picture is slid right in two phases that cross-fade (a flow map, so it never jumps back), wobbled by noise
 // so the billows change shape as they go, and faint mist wisps travel over it. A sample that lands on the city is not used
-// once the fly-in starts the city moves exactly with the stadium (its depth), so the stadium painted in it stays under the
+// the city moves exactly with the stadium (its depth), so the stadium painted in it stays under the
 // 3D one and the 3D one's thinned base keeps blending into it until the city fades
-float farD() { return mix(uD[0], uD[1], smoothstep(0.0, 0.25, uFly)); }
+float farD() { return uD[1]; }   // always: at rest too, so the pointer parallax and the intro zoom never slide the 3D stadium off the painted one
 vec3 farLayer(vec2 uv, vec2 m) {
   vec2 p = layerUv(uv, farD(), m);
   vec2 pc = clamp(p, 0.001, 0.999);
@@ -187,11 +212,18 @@ vec3 farLayer(vec2 uv, vec2 m) {
   moved += vec3(0.05, 0.08, 0.16) * mist;
   return mix(base, moved, cloud);
 }
+// ST_FIT_A: the 3D stadium's bottom-left corner in the layer (picture px 1213, 565 in rect 1126,0,1229,628; v up);
+// ST_FIT: its stretch so it covers the painted stadium (painted roof top y 12 vs 28, right x 2250 vs 2235)
+const vec2 ST_FIT_A = vec2(${((1213-1126)/1229).toFixed(4)}, ${((628-565)/628).toFixed(4)});
+const vec2 ST_FIT = vec2(${ST_FIT[0]}, ${ST_FIT[1]});
 // premultiplied sample of a layer, transparent outside its rect
 vec4 layer(sampler2D t, int i, vec2 uv, vec2 m) {
   vec2 p = layerUv(uv, uD[i], m);
   vec4 r = uR[i];
   vec2 q = (p - r.xy) / (r.zw - r.xy);
+  // the 3D stadium is a touch smaller than the one painted in the picture (its roof top and right side showed past it):
+  // stretched from its bottom-left corner to cover it, in the hero only (gone as the camera move takes over)
+  if (i == 1) q = ST_FIT_A + (q - ST_FIT_A) / mix(vec2(1.0), ST_FIT, 1.0 - uSwap);
   if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return vec4(0.0);
   return texture2D(t, q) * uOn[i];
 }
@@ -274,15 +306,15 @@ void main() {
   {
     vec2 sp = layerUv(uv, uD[1], m);
     float sq = (sp.y - uR[1].y) / (uR[1].w - uR[1].y);         // 0 at the layer's foot, 1 at its top
-    l *= mix(mix(${HERO_LOW}, 1.0, smoothstep(0.06, 0.55, sq)), 1.0, 1.0 - uCity); // exactly as the city fades out
+    l *= mix(mix(${HERO_LOW}, 1.0, smoothstep(${HERO_FOOT[0]}, ${HERO_FOOT[1]}, sq)), 1.0, 1.0 - uCity); // exactly as the city fades out
   }
-  // landed (seen from the top): it fades out all round, an oval from its middle (the pitch stays whole) to past its edges
-  // (EDGE_FADE), so it can be large and run off the screen; back to whole during the hand-over to Solutions
+  // landed (seen from the top), low on the screen like the Global Reach globe: its top (the far stand and roof) whole, fading
+  // out towards the screen's foot and softly at its sides; back to whole during the hand-over to Solutions
   {
-    vec2 sc = vec2(uFoot.z, uFoot.x + uFoot.y * 0.5);
-    vec2 d = (vUv - sc) / max(vec2(uFoot.w, uFoot.y) * 0.5, vec2(1e-4));
-    float ring = 1.0 - smoothstep(${EDGE_FADE}, 1.3, length(d));
-    l *= mix(1.0, mix(ring, 1.0, uDuo), landed);
+    float capTop = uFoot.x + uFoot.y;                          // its top edge, in screen uv
+    float down = mix(${LAND_FADE}, 1.0, smoothstep(0.0, capTop * 0.6, vUv.y));
+    float side = 1.0 - smoothstep(0.82, 1.05, abs(vUv.x - uFoot.z) / max(uFoot.w * 0.5, 1e-4));
+    l *= mix(1.0, mix(down * side, 1.0, uDuo), landed);
   }
   l.rgb *= uSt;                                               // dimmed in colour only
   // the hand-over: it turns into the Solutions stadium's look (stadium.js: the same duotone, at its opacity as it takes over)
@@ -297,6 +329,26 @@ void main() {
     l = mix(l, vec4(mix(dk, lt, uLight), 1.0) * l.a * mix(1.0, ${HAND_OP.toFixed(3)}, uDuo), duo);
   }
   float cov = l.a * uLive;                                    // where the live stadium shows through (its own silhouette, oval fade and all)
+  // hovered in the hero, the stadium comes alive like a match night: the bowl and stands light up (brighter, cooler), camera
+  // flashes twinkle in the crowd and a haze of floodlight rises over the roof and spills on the city round it (STADIUM_GLOW)
+  if (uGlow > 0.001) {
+    float g = uGlow * uCity;
+    vec2 sp = layerUv(uv, uD[1], m);
+    vec2 P = vec2(sp.x * ${IMG_W}.0, (1.0 - sp.y) * ${IMG_H}.0);         // picture px, y down
+    vec2 b = (P - ${GLOW.bowl}) / ${GLOW.half};                          // the roof's opening
+    float r = pow(pow(abs(b.x), 4.0) + pow(abs(b.y), 4.0), 0.25);
+    float bowl = 1.0 - smoothstep(0.8, 1.08, r);
+    float stands = bowl * smoothstep(0.42, 0.62, r);
+    vec3 lit = l.rgb * ${GLOW.gain} + vec3(0.16, 0.22, 0.3) * l.a * 0.28;   // cool white floodlight
+    l.rgb = mix(l.rgb, lit, g * (0.3 + 0.7 * bowl));
+    vec2 cell = floor(P / 6.0);
+    float ph = fract(uTime * 0.7 + hash(cell) * 9.0);
+    float spot = 1.0 - smoothstep(0.12, 0.42, length(fract(P / 6.0) - 0.5));
+    float flash = step(${GLOW.flashes}, hash(cell + 17.0)) * smoothstep(0.0, 0.03, ph) * (1.0 - smoothstep(0.05, 0.22, ph));
+    l.rgb += vec3(0.85, 0.92, 1.0) * flash * spot * stands * l.a * g * step(0.001, uTime);
+    vec2 hb = (P - ${GLOW.haze}) / ${GLOW.hazeR};
+    l.rgb += vec3(0.36, 0.6, 1.0) * exp(-dot(hb, hb) * 1.4) * ${GLOW.hazeK} * g;   // additive: light, no cover
+  }
   img = l.rgb * (1.0 + 0.05 * sin(uTime * 0.9) * sin(uTime * 0.37 + 1.3)) + img * (1.0 - l.a);
   l = layer(uL2, 2, uv, m) * uNear; img = l.rgb + img * (1.0 - l.a);   // the roof, fans and flag fade first
   l = layer(uL3, 3, uv, m) * uNear; img = l.rgb + img * (1.0 - l.a);
@@ -357,7 +409,7 @@ export function createHero(stage, { reduced, fluid }) {
   let ready = false;
   // the camera-move frames: fetched after the layers, decoded as needed; two textures hold the pair on screen
   const seqImgs = [];
-  const seqTex = [new THREE.Texture(), new THREE.Texture()].map((t) => { t.colorSpace = THREE.NoColorSpace; t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; });
+  const seqTex = [new THREE.Texture(), new THREE.Texture()].map((t) => { t.colorSpace = THREE.NoColorSpace; t.premultiplyAlpha = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; });
   const seqOn = [-1, -1];
   let seqLoaded = 0;
   function loadSeq() {
@@ -367,13 +419,26 @@ export function createHero(stage, { reduced, fluid }) {
       im.src = SEQ.src(i); seqImgs.push(im);
     }
   }
-  const setSeq = (slot, i) => {
-    if (seqOn[slot] === i || !seqImgs[i]?.ok) return;
-    seqTex[slot].image = seqImgs[i]; seqTex[slot].needsUpdate = true; seqOn[slot] = i;
+  // the pair on screen: frames i and i + 1. The two textures ping-pong, so a step to the next pair uploads only the one
+  // new frame (the other is already there); the frames just ahead and behind are decoded in advance so an upload never waits
+  const seqPair = (i) => {
+    const want = [i, i + 1];
+    for (const f of want) {
+      if (seqOn.includes(f) || !seqImgs[f]?.ok) continue;
+      const slot = want.includes(seqOn[0]) ? 1 : 0;
+      const t = seqTex[slot], im = seqImgs[f];
+      // three allocates a texture's storage once, at its first image's size: the sharper stop frames are larger, so a
+      // change of size frees the slot first (else the upload would not fit and the old frame would stay on screen)
+      if (t.image && (t.image.naturalWidth !== im.naturalWidth || t.image.naturalHeight !== im.naturalHeight)) t.dispose();
+      t.image = im; t.needsUpdate = true; seqOn[slot] = f;
+    }
+    const a = seqOn.indexOf(i), b = seqOn.indexOf(i + 1);
+    if (a >= 0 && b >= 0) { mat.uniforms.uSeqA.value = seqTex[a]; mat.uniforms.uSeqB.value = seqTex[b]; }
+    for (let k = i - 2; k <= i + 4; k++) { const im = seqImgs[k]; if (im?.ok && !im.warm) { im.warm = true; im.decode?.().catch(() => {}); } }
+    return a >= 0 && b >= 0;
   };
   const stageEl = document.querySelector('.depth__stage');
   const solEl = document.querySelector('#solutions');
-  const figEl = document.querySelector('.infographic');
   const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG,
@@ -383,7 +448,7 @@ export function createHero(stage, { reduced, fluid }) {
       uRes: { value: new THREE.Vector2(1, 1) },
       uMouse: { value: new THREE.Vector2() }, uCloudOn: { value: 0 }, uImgAspect: { value: IMG_W / IMG_H },
       uReveal: { value: 0.45 }, uZoom: { value: 1 }, uFade: { value: 1 }, uIntro: { value: state.intro },
-      uTime: { value: 0 }, uLight: { value: 0 }, uInkOn: { value: fluid ? 1 : 0 }, uBg: { value: new THREE.Vector3() },
+      uTime: { value: 0 }, uLight: { value: 0 }, uGlow: { value: 0 }, uInkOn: { value: fluid ? 1 : 0 }, uBg: { value: new THREE.Vector3() },
       uSeqA: { value: seqTex[0] }, uSeqB: { value: seqTex[1] }, uSeqMix: { value: 0 }, uSeqOn: { value: 0 }, uSwap: { value: 0 },
       uPan: { value: new THREE.Vector2(ZC[0], ZC[1]) }, uZc: { value: new THREE.Vector2(ZC[0], ZC[1]) }, uSeqK: { value: new THREE.Vector2(SEQ_K[0], SEQ_K[1]) },
       uZ: { value: 1 }, uNear: { value: 1 }, uCity: { value: 1 }, uCityDim: { value: 1 }, uSt: { value: 1 }, uTravel: { value: 0 }, uBlur: { value: 0 }, uFly: { value: 0 }, uHand: { value: 0 }, uDuo: { value: 0 }, uFoot: { value: new THREE.Vector4(-1, 0.3, 0.5, 0.4) }, uChal: { value: new THREE.Vector4(-1, 0, 0, 0) }, uLook: { value: 0 }, uLive: { value: 0 }, uGround: { value: new THREE.Vector4() }, uLineCol: { value: new THREE.Color() },
@@ -409,55 +474,45 @@ export function createHero(stage, { reduced, fluid }) {
     const lift = Math.min(0, stTop);
     u.uDuo.value = state.travel > 0.999 ? sm(DUO0, DUO1, hand) : 0;
     u.uHand.value = state.travel > 0.999 ? sm(SWAP0, HAND_FADE, hand) : 0;
-    // first the fly-in (e 0..FLY_T): nothing fades yet; the picture zooms in about the stadium, nearer layers faster (the
-    // roof, fans and flag rush past and out of the frame: parallax), so the stadium comes up FLY times larger. Then the rest
-    // (eb 0..1): the background goes (the city blurs and fades, by ROT0), then the stadium turns and glides down under the
-    // infographic
-    const ea = sm(0, FLY_T, e), eb = Math.min(1, Math.max(0, (e - FLY_T) / (1 - FLY_T)));
-    u.uFly.value = ea;
-    u.uTravel.value = eb;
-    u.uNear.value = 1 - sm(FLY_T * 0.5, FLY_T, e);             // the near layers go as they leave the frame
-    // the city simply fades (no blur: a sharp stadium on a blurred city looked fake), from the second half of the fly-in on
-    u.uCity.value = 1 - sm(FLY_T * 0.55, FLY_T + (1 - FLY_T) * ROT0 * 0.8, e);
-    u.uCityDim.value = 1 - (1 - CITY_DIM) * sm(0, CITY_DIM_E, e);   // pretty dark (not black) by the first stop, before the city fades away
+    // one continuous move, in two halves with a scroll stop between (depth.js): k1 hero -> the ice hockey arena in the middle
+    // of the screen, k2 -> landed at the foot of the Challenges. Zoom, turn (the frames) and glide all run together; the
+    // page's glide (snap.js) eases each half, so these run linearly with it
+    const k1 = Math.min(1, e / 0.5), k2 = Math.max(0, (e - 0.5) / 0.5);
+    u.uFly.value = sm(0, 0.6, k1);                        // the fans, roof and flag rush past and out of the frame
+    u.uTravel.value = k2;
+    u.uNear.value = 1 - sm(0.12, 0.5, k1);
+    u.uCity.value = 1 - sm(0.15, 0.7, k1);                // the city fades as the stadium turns away from it
+    u.uCityDim.value = 1 - (1 - CITY_DIM) * sm(0, 0.25, k1);
     u.uBlur.value = 0;
-    u.uSt.value = 1 - (1 - ST_DIM) * sm(0.6, 1, eb);
-    u.uSwap.value = sm(0.0, 0.06, eb);
-    u.uLook.value = sm(LOOK0, 1, eb);                    // the blue look comes in as the turn to the top view ends
-    const fp = sm(ROT0, 1, eb) * (SEQ.n - 1), i0 = Math.min(SEQ.n - 2, Math.floor(fp));
-    if (e > 0) { setSeq(0, i0); setSeq(1, i0 + 1); }
-    u.uSeqMix.value = seqOn[0] === i0 && seqOn[1] === i0 + 1 ? fp - i0 : 0;
+    u.uSt.value = light;
+    u.uSwap.value = sm(0.0, 0.05, k1);
+    u.uLook.value = 0;
+    const fp = e * (SEQ.n - 1), i0 = Math.min(SEQ.n - 2, Math.floor(fp));
+    const paired = e > 0 && seqPair(i0);
+    u.uSeqMix.value = paired ? fp - i0 : 0;
     // picture uv of a screen point, as in the shader
     const sa = size.w / size.h, ia = u.uImgAspect.value;
     const s = sa > ia ? [1, ia / sa] : [sa / ia, 1]; s[0] *= 0.94; s[1] *= 0.94;
     const cx = s[0] < 0.94 ? Math.min(1 - s[0] * 0.5, Math.max(s[0] * 0.5, 0.64)) : 0.5;
-    // where it lands: in the middle between the card columns, wholly on screen, between the infographic (which only shows
-    // a challenge's graphic on hover, above it) and ST_FOOT of the screen's height above its foot; ST_END infographic widths wide at
-    // most, smaller if the height is short
-    let tx = 0.5, ty = 0.4, fw = Math.min(size.w * 0.16, size.h * 0.24), sw = (fw / PITCH_W) * ST_SCALE;
-    if (figEl && e > 0) {
-      const r = figEl.getBoundingClientRect();
-      if (r.width > 0) {
-        fw = figEl.offsetWidth;                              // untransformed: the layer scales in
-        sw = (fw / PITCH_W) * ST_SCALE;                                   // the pitch is the infographic's width
-        const cy = r.top - lift + r.height / 2, bottom = cy + sw * ST_ASPECT * 0.5;
-        tx = (r.left + r.width / 2) / size.w;
-        ty = 1 - cy / size.h;
-        u.uFoot.value.set(1 - bottom / size.h, (sw * ST_ASPECT) / size.h, tx, sw / size.w);
-      }
-    }
-    // a curved glide, not a drop: while the background goes it only moves in a little; then it turns, drifting across first
-    // and settling down later
-    const pe = sm(0, 1, eb), px = sm(0.1, 0.85, eb), py = sm(0.06, 1, eb);
-    // the hand-over: it sinks and grows gently as the Solutions section comes up (the 3D one follows through landState)
+    const toPic = (x, y) => [(x - 0.5) * s[0] + cx, (y - 0.5) * s[1] + 0.5];   // screen uv (y up) -> picture uv
+    const zFor = (wpx, share) => wpx / ((share * size.w) / s[0]);           // the zoom that shows a frame's stadium wpx wide
+    // the mid stop: the arena centred at MID_Y
+    const mw = Math.min(size.w * MID_W, (size.h * MID_H) / MID.aspect), mh = mw * MID.aspect;
+    const mTop = size.h * (1 - MID_Y) - mh / 2;
+    const P1 = toPic(0.5 + (mw * MID.cx) / size.w, 1 - (mTop + mw * MID.top) / size.h), z1 = zFor(mw, MID.share);
+    // landed: LAND_W of the screen wide, its top LAND_TOP_H of the screen's height above the foot
+    const tx = 0.5, sw = size.w * LAND_W, sh = sw * ST_ASPECT;
+    const top = size.h * (1 - LAND_TOP_H);
+    let ty = 1 - (top + sw * LAND_TOP) / size.h;
+    u.uFoot.value.set(1 - (top + sh) / size.h, sh / size.h, tx, sw / size.w);
+    // the hand-over: it sinks and grows gently as the Solutions section comes up
     const hg = state.travel > 0.999 ? sm(0, 1, hand) : 0;
     ty -= HAND_DROP * hg;
-    const target = [(tx - 0.5) * s[0] + cx, (ty - 0.5) * s[1] + 0.5];
-    u.uPan.value.set(ZC[0] + (target[0] - ZC[0]) * px, ZC[1] + (target[1] - ZC[1]) * py);
-    const zEnd = sw / ((ROOF_W * size.w) / s[0]);
-    // the stadium's own zoom: up to FLY in the fly-in, then on to its landed size; uZ is raised to ST_K in the shader (the
-    // stadium layer's depth power), so the still layer and the frames stay the same size
-    const zs = e < FLY_T ? Math.pow(FLY, ea) : Math.exp(Math.log(FLY) * (1 - pe) + Math.log(Math.max(0.05, zEnd)) * pe);
+    const P2 = toPic(tx, ty), z2 = zFor(sw, ROOF_W);
+    const L = (a, b, k) => a + (b - a) * k;
+    const pan = e <= 0.5 ? [L(ZC[0], P1[0], k1), L(ZC[1], P1[1], k1)] : [L(P1[0], P2[0], k2), L(P1[1], P2[1], k2)];
+    u.uPan.value.set(pan[0], pan[1]);
+    const zs = e <= 0.5 ? Math.exp(Math.log(Math.max(0.05, z1)) * k1) : Math.exp(L(Math.log(Math.max(0.05, z1)), Math.log(Math.max(0.05, z2)), k2));
     const zg = zs * (1 + HAND_GROW * hg);
     u.uZ.value = Math.pow(zg, 1 / ST_K);
     // the full render frame on screen (as seqLayer maps it, with the pointer's parallax), for the hand-over
@@ -465,12 +520,13 @@ export function createHero(stage, { reduced, fluid }) {
     landState.kx = Zk / s[0]; landState.ky = Zk / s[1];
     landState.tx = 2 * (mx * Zk + u.uPan.value.x - cx) / s[0];
     landState.ty = 2 * (my * Zk + u.uPan.value.y - 0.5) / s[1];
-    landState.on = state.travel > 0.999 && u.uSeqOn.value > 0 && fw > 0 && figEl?.offsetWidth > 0 ? 1 : 0;
+    landState.on = state.travel > 0.999 && u.uSeqOn.value > 0 && size.w > 900 ? 1 : 0;   // landed (desktop): the live 3D stadium can take over (stadium.js)
     landState.hand = hand;
     chalState.dx = (mx * Zk / s[0]) * size.w;            // the pointer's parallax on the landed stadium, in px (chalScenes.js)
     chalState.dy = -(my * Zk / s[1]) * size.h - lift;    // (it lands lift px below the figure's centre)
   }
   let reveal = 0.45;
+  let landT = -1, light = 1, stGlow = 0;
 
   return {
     state,
@@ -479,6 +535,12 @@ export function createHero(stage, { reduced, fluid }) {
       const u = mat.uniforms;
       // after the Challenges the stage scrolls away: the stadium follows the infographic (travel reads its live position)
       // and the picture stops drawing once the stage is off screen
+      // the landing: the stadium dims on its last approach, then its lights blink on
+      if (state.travel > 0.985) { if (landT < 0) landT = t; } else landT = -1;
+      const lt = LIGHTS.t, x = landT < 0 || reduced ? -1 : t - landT;
+      const on = x < 0 ? 0 : x < lt[0] ? 0 : x < lt[1] ? 1 : x < lt[2] ? 0.15 : x < lt[3] ? 1 : x < lt[4] ? 0.3 : sm(lt[4], lt[5], x);
+      const glow = x > lt[4] ? 0.12 * Math.exp(-(x - lt[5]) * 2.5) * sm(lt[4], lt[5], x) : 0;
+      light = reduced ? 1 : landT < 0 ? 1 - (1 - LIGHTS.dim) * sm(0.86, 0.985, state.travel) : LIGHTS.dim + (1 - LIGHTS.dim) * on + glow;
       travel(size);
       // landed, nothing hovered: the dim, soft frames; while a challenge's scene plays the crisp live 3D stadium (stadium.js, the
       // same view) takes over from them in LIVE_T s
@@ -507,9 +569,15 @@ export function createHero(stage, { reduced, fluid }) {
         const cx = sx < 0.94 ? Math.min(Math.max(0.64, sx * 0.5), 1 - sx * 0.5) : 0.5;
         const on = pointer.active && !reduced && pointer.x > -999;
         u.uGround.value.set((pointer.x / size.w - 0.5) * sx + cx, (1 - pointer.y / size.h - 0.5) * sy + 0.5, on ? 1 : 0,
-          GRID.opacity + (GRID.lightOpacity - GRID.opacity) * theme.light);
+          0);   // (no floor grid under the new stadium: it was drawn through the old top-down end camera)
         u.uLineCol.value.setRGB(0.62 - 0.22 * theme.light, 0.66 - 0.23 * theme.light, 0.74 - 0.24 * theme.light);
-        groundState.on = Math.min(1, Math.max(0, (state.travel - 0.86) / 0.14));
+        groundState.on = 0;
+        // on the stadium? (its roof outline in picture px, a superellipse; the hero only, at rest)
+        const px = u.uGround.value.x * IMG_W, py = (1 - u.uGround.value.y) * IMG_H;
+        const ex = Math.abs(px - 1731) / 520, ey = Math.abs(py - 288) / 278;
+        const over = on && state.travel < 0.01 && Math.pow(ex ** 4 + ey ** 4, 0.25) < 1;
+        stGlow += ((over ? 1 : 0) - stGlow) * (1 - Math.exp(-dt / (over ? GLOW.in : GLOW.out) * 2.2));
+        u.uGlow.value = stGlow < 0.002 ? 0 : stGlow;
       }
       u.uReveal.value = reveal;
       u.uZoom.value = state.zoom;

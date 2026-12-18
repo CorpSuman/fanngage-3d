@@ -2,8 +2,9 @@
 // which ends in the middle of the challenges as they arrive from depth. On narrow screens the hero simply scrolls away and the image fades.
 import { gsap } from 'gsap';
 import { setChapter } from './chapters.js';
+import { ccarIntro } from '../ui/chalCarousel.js';
 
-const REVEAL = 3; // seconds for all the challenge cards to come in, once the stadium has landed
+const BLINK = 0.75;  // seconds the landed stadium's lights blink (hero.js LIGHTS) before the cards rise out of it
 
 export function initDepth({ heroState }) {
   const sec = document.querySelector('.depth');
@@ -14,35 +15,46 @@ export function initDepth({ heroState }) {
     const tl = gsap.timeline({
       defaults: { ease: 'none' },
       scrollTrigger: {
-        trigger: sec, start: 'top top', end: 'bottom bottom', scrub: 0.6,
-        onUpdate: (st) => { if (st.progress < 1) setChapter(st.progress > 0.34 ? 'fan-engagement' : 'hero'); },
+        trigger: sec, start: 'top top', end: 'bottom bottom', scrub: true,   // (no extra lag: the page's own glide is already smooth)
+        onUpdate: (st) => { if (st.progress < 1) setChapter(st.progress > 0.6 ? 'fan-engagement' : 'hero'); },
       },
     });
-    // the picture travels to the stadium (hero.js: the fly-in past the fans, the background goes, then the camera turns and
-    // rises to a drone shot from the top) and the stadium settles in the middle of the Challenges, the infographic in its
-    // pitch; the Challenges (heading and all) only come in as that turn ends, so the transition itself is the turn
-    tl.to('.hero-layer', { yPercent: -55, autoAlpha: 0, ease: 'power2.in', duration: 0.10 }, 0)   // the heading and the button are gone early: by the first stop (the zoom to the fans' chest height)
-      .to(state, { travel: 1, ease: 'none', duration: 0.85 }, 0)   // the fly-in past the fans, then the travel (hero.js)
-      .fromTo('.challenges-layer', { autoAlpha: 0, scale: 0.78 }, { autoAlpha: 1, scale: 1, ease: 'power2.out', duration: 0.22 }, 0.78)
-      .to({}, { duration: 0.38 });
-    // the challenge cards wait for the stadium to land, then come in one after the other (in their numbered order),
-    // a smooth timed reveal of REVEAL s; scrolling back up before the landing hides them again
-    const items = gsap.utils.toArray('.challenges__grid .ccol > li');
-    gsap.set(items, { autoAlpha: 0, y: 26 });
+    // one continuous move (hero.js travel, frames rendered from Ice_hockey_stadium.blend): the stadium zooms in, turns and
+    // becomes the ice hockey arena in the middle of the screen (travel 0.5, a scroll stop: data-mid, snap.js) with the
+    // Scalable to Sports heading over it; the next scroll turns it back into the soccer stadium and carries it down to the
+    // foot of the Challenges, whose heading comes in as it lands
+    tl.to('.hero-layer', { yPercent: -55, autoAlpha: 0, ease: 'power2.in', duration: 0.08 }, 0)
+      .to(state, { travel: 1, ease: 'none', duration: 1 }, 0)
+      .fromTo('.sports-layer', { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, ease: 'power2.out', duration: 0.1 }, 0.37)
+      .to('.sports-layer', { autoAlpha: 0, y: -40, ease: 'power2.in', duration: 0.09 }, 0.53)
+      .fromTo('.challenges-layer', { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, ease: 'power2.out', duration: 0.12 }, 0.9)
+      .to({}, { duration: 0.12 });
+    sec.dataset.mid = String(0.5 / tl.duration());   // the mid stop, as a share of the scroll through the section
+    // landed: the stadium's lights blink on (hero.js), then the cards rise out of it revolving and spread to their places
+    // (chalCarousel.js ccarIntro), then the arrows and count; scrolling back up before the landing hides them again
+    const ui = gsap.utils.toArray('.ccar__btn, .ccar__count');
+    gsap.set(ui, { autoAlpha: 0, y: 16 });
+    ccarIntro.hide();
     let shown = false, rev = null;
+    const from = () => {   // the stadium's middle, in px below the carousel's centre
+      const v = document.querySelector('.ccar__view')?.getBoundingClientRect();
+      return v ? window.innerHeight * 0.86 - (v.top + v.height / 2) : 300;
+    };
     const watch = () => {
       const landed = state.travel > 0.985;
       if (landed && !shown) {
         shown = true; rev?.kill();
-        const each = 0.9;
-        rev = gsap.to(items, { autoAlpha: 1, y: 0, duration: each, ease: 'power3.out', stagger: (REVEAL - each) / Math.max(1, items.length - 1) });
+        rev = gsap.timeline({ delay: BLINK })
+          .add(() => { ccarIntro.play(from()); })
+          .to(ui, { autoAlpha: 1, y: 0, duration: 0.7, ease: 'power3.out', stagger: 0.12 }, (ccarIntro.total || 3.6) - 0.4);
       } else if (!landed && shown && state.travel < 0.9) {
         shown = false; rev?.kill();
-        rev = gsap.to(items, { autoAlpha: 0, y: 26, duration: 0.35, ease: 'power2.in' });
+        ccarIntro.hide();
+        rev = gsap.to(ui, { autoAlpha: 0, y: 16, duration: 0.35, ease: 'power2.in' });
       }
     };
     gsap.ticker.add(watch);
-    return () => { gsap.ticker.remove(watch); rev?.kill(); gsap.set(items, { clearProps: 'all' }); gsap.set(state, { zoom: 1, fade: 1, travel: 0 }); };
+    return () => { gsap.ticker.remove(watch); rev?.kill(); gsap.set(ui, { clearProps: 'all' }); ccarIntro.show(); delete sec.dataset.mid; gsap.set(state, { zoom: 1, fade: 1, travel: 0 }); };
   });
 
   mm.add('(max-width: 900px)', () => {

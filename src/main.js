@@ -6,6 +6,7 @@ import { initCursor } from './ui/cursor.js';
 import { initTargetCursor } from './ui/targetCursor.js';
 import { initGlass } from './ui/glass.js';
 import { initTheme } from './ui/theme.js';
+import { initMusic } from './ui/music.js';
 import { initSmoothScroll } from './scroll/smooth.js';
 import { initChapters, playLoader, revealHero } from './scroll/chapters.js';
 import { initDepth } from './scroll/depth.js';
@@ -13,6 +14,7 @@ import { createStage } from './gl/stage.js';
 import { createFluid } from './gl/fluid.js';
 import { createHero } from './gl/hero.js';
 import { initChalScenes } from './ui/chalScenes.js';
+import { initChalCarousel } from './ui/chalCarousel.js';
 import { initDashboard } from './ui/dashboard.js';
 import { initHeroVideo } from './ui/heroVideo.js';
 import { initRoadmap } from './scroll/roadmap.js';
@@ -46,6 +48,7 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
 buildPage(document.querySelector('#app'));
 initTheme({ reduced });
+initMusic();
 const cursor = initCursor({ reduced });
 initTargetCursor();
 initGlass();
@@ -81,8 +84,9 @@ if (stage) {
 }
 
 initDashboard({ reduced });                                 // the platform's tilted Back Office dashboard (pointer parallax)
-const scenes = initChalScenes({ reduced, enabled: !!hero }); // the Challenges told by the landed stadium (desktop, WebGL)
-initChapters({ reduced, onFeature: (i) => wall?.show?.(i), onChallenge: (i) => scenes.set(i) });
+initChalScenes({ reduced, enabled: false }); // (the hover scenes in the landed stadium: off, the challenges are a carousel now)
+initChalCarousel({ reduced });                              // the Challenges as a rounded carousel (src/ui/chalCarousel.js)
+initChapters({ reduced, onFeature: (i) => wall?.show?.(i) });
 initDepth({ heroState: hero?.state });
 initRevenue({ reduced, scroller });
 initTickets({ stadium: tickets });
@@ -94,7 +98,7 @@ const reachGlobe = initReachGlobe({ reduced, reach: REVENUE.items.find((it) => i
 initFinale({ reduced });
 initAnimatedContent({ reduced }); // anything marked data-animate (src/ui/animatedContent.js)
 const heroVideo = initHeroVideo({ reduced, heroState: hero?.state });
-const motionBlur = initMotionBlur({ canvas: document.querySelector('#gl'), heroState: hero?.state, reduced });   // blur along the motion of the stadium transition
+const motionBlur = { update() {} };   // the motion blur (src/gl/motionBlur.js) is off for now (asked for); initMotionBlur({ canvas: document.querySelector('#gl'), heroState: hero?.state, reduced })   // blur along the motion of the stadium transition
 const snap = initSnap({ scroller, reduced }); if (import.meta.env.DEV) window.__snap = snap;                                                                              // paged scrolling: each gesture goes to the next scene
 
 // one loop: GSAP's ticker (which also drives Lenis); it stops by itself while the tab is hidden

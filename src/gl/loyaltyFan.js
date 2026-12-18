@@ -15,6 +15,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { loadStadiumModel } from './stadium.js';
 import { theme } from '../ui/theme.js';
 
+const LED_DIM = 0.15;          // the stadium's lit boards, ribbons and facade, dimmed behind the fans
 const CELL = 3;           // dither cell, CSS px (2.4 on phones)
 const FLOOR = 0.22;       // the least dot density on the figures, so dark clothes still read as particles
 const RADIUS = 120;       // reveal radius, CSS px
@@ -295,7 +296,14 @@ ${sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_frag
     if (stLoading) return;
     stLoading = true;
     try {
-      const st = await loadStadiumModel();
+      const st = await loadStadiumModel();   // fans: no, players: no (asked for)
+      // the stadium's LED boards and ribbons glow far brighter than the old model's: dimmed here (own copies of its materials)
+      const dim = new Map();
+      st.traverse((o) => {
+        if (!o.isMesh || !o.material?.emissive) return;
+        if (!dim.has(o.material)) { const m = o.material.clone(); m.emissiveIntensity *= LED_DIM; dim.set(o.material, m); }
+        o.material = dim.get(o.material);
+      });
       st.scale.setScalar(ST_SCALE);
       st.rotation.y = ST_TURN;
       const spot = new THREE.Vector3(ST_SPOT[0], ST_TURF, ST_SPOT[1]).multiplyScalar(ST_SCALE).applyAxisAngle(new THREE.Vector3(0, 1, 0), ST_TURN);

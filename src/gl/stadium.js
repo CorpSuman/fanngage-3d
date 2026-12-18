@@ -1,24 +1,42 @@
-// The stadium behind the Solutions section ("FanNgage is Redefining Clubs & Fans Connections"). The 3D stadium and
-// field (public/stadium, from rft ball.blend) with its crowd as one instanced mesh, seen by a camera that revolves
+// The stadium behind the Solutions section ("FanNgage is Redefining Clubs & Fans Connections"). The site's stadium
+// (stadiumAsset.js: Ice_hockey_stadium.blend, soccer state) with its audience as instanced meshes, seen by a camera that revolves
 // around it as the solutions track moves from step to step. It is background only: drawn offscreen, tinted to the
 // palette (blue duotone, following the theme), faint while a solution is held and brighter only while the track
 // glides to the next one, so the text and the infographics stay clear. Loaded when the section comes near.
 import * as THREE from 'three';
 import { theme } from '../ui/theme.js';
 import { solutionsState } from '../scroll/chapters.js';
-import { landState, CAM_END } from './hero.js';
+import { landState } from './hero.js';
 import { chalState } from '../ui/chalScenes.js';
+import { loadStadium, loadCrowd } from './stadiumAsset.js';
 
 const BASE = 0.1, PEAK = 0.4; // opacity while a solution is held / at the middle of a transition
 const TURN = Math.PI * 1.5;    // how far the camera revolves over the whole section
+const A0 = -1.2;               // where it starts: near the landed Challenges view (from -x), so the dive from there turns only a little
 // The hand-over from the Challenges: the stadium that landed there (hero.js, rendered in Blender) is this same model, so as
 // the Solutions section comes up this camera starts exactly where the Blender one ended (StadiumCam frame 40 in
 // FanNgage_Scene.blend: Blender (x, y, z) is (x, -z, y) here), with its lens and its frame placed where the hero shows it,
 // while the hero's picture fades out over it; then it dives down into the bowl to the Solutions camera, the projection
 // easing to this camera's own and the look easing into the Solutions blue at its faint opacity
-const LAND_POS = new THREE.Vector3(CAM_END.pos[0], CAM_END.pos[2], -CAM_END.pos[1]); // straight down, from the top
-const LAND_AIM = new THREE.Vector3(0, 0.1, 0);
-const LAND_A = CAM_END.lens / 18, LAND_C = CAM_END.lens / (18 * 1380 / 2812); // the lens over the full 2812 x 1380 frame
+// The landed frame (public/hero/seq/s_90) is rendered from Ice_hockey_stadium.blend by scratchpad render_seq.py: its end
+// key el 20, az -90, dist 17.6 round the aim (0, 0, 0.1), lens 50 on a 36 mm sensor over a 2812 x 1380 frame, no shift, the
+// stadium scaled 0.0243 and lowered 0.114. Here it is scaled ST_K and its grass at ST_Y, so a Blender point W is
+// R * (W.x, W.z + 0.114, -W.y) + (0, ST_Y, 0) with R = ST_K / 0.0243 (a uniform scale: angles and the lens stay the same)
+const LAND_CAM = { el: 20, az: -90, dist: 17.6, lens: 50, aim: [0, 0, 0.1], k: 0.0243, z: -0.114 };
+const fromBlender = (w) => {
+  const R = 0.0266 / LAND_CAM.k;               // ST_K (declared below) / the render's scale
+  return new THREE.Vector3(R * w[0], R * (w[2] - LAND_CAM.z) - 0.1144, -R * w[1]);
+};
+const LAND_AIM = fromBlender(LAND_CAM.aim);
+const LAND_POS = (() => {
+  const el = (LAND_CAM.el * Math.PI) / 180, az = (LAND_CAM.az * Math.PI) / 180, d = LAND_CAM.dist, A = LAND_CAM.aim;
+  return fromBlender([A[0] + d * Math.cos(el) * Math.sin(az), A[1] - d * Math.cos(el) * Math.cos(az), A[2] + d * Math.sin(el)]);
+})();
+const LAND_A = LAND_CAM.lens / 18, LAND_C = LAND_CAM.lens / (18 * 1380 / 2812); // the lens over the full 2812 x 1380 frame
+// the floodlight lamps and the roof's LED rim glow far brighter live than in the render (where they read dim): held at these
+// shares of their own strength while it stands in for the landed frame, back to full as it dives (shared materials:
+// set for this render only and put back after)
+const LAND_LIGHTS = { M_Floodlight_Lamp: [0.08, 0], M_Roof_LED_Rim: [1, 0.1] };   // [colour, glow] (the lamps unlit are white too)
 const DIVE0 = 0.46;            // share of the hand-over before the camera moves: the picture has turned into this one by then
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
@@ -35,52 +53,24 @@ function stripes() {
   return stripeTex;
 }
 
-// the stadium, field and crowd as one group (loaded once; each caller gets its own copy sharing geometry and materials).
-// Also used behind the Loyalty Recognition fans (loyaltyFan.js)
-let model = null;
-export function loadStadiumModel() {
-  model ??= (async () => {
-    const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
-    const gl = new GLTFLoader();
-    const [stadium, person, meta, bin] = await Promise.all([
-      gl.loadAsync('/stadium/stadium-field.glb'),
-      gl.loadAsync('/stadium/crowd-person.glb'),
-      fetch('/stadium/crowd-instances.json').then((r) => r.json()),
-      fetch('/stadium/crowd-instances.bin').then((r) => r.arrayBuffer()),
-    ]);
-    const group = new THREE.Group();
-    stadium.scene.traverse((o) => {
-      if (!o.isMesh) return;
-      const name = o.material?.name || '';
-      if (/net/i.test(name)) { o.material.wireframe = true; o.material.transparent = true; o.material.opacity = 0.5; }
-      // the turf was a procedural material in Blender (it exports as light grey): a dark pitch with mowing stripes here
-      if (/turf|soil|grasspatch/i.test(name)) { o.material.color.set(0x16261c); o.material.map = stripes(); o.material.roughness = 0.9; o.material.needsUpdate = true; }
-    });
-    group.add(stadium.scene);
-    // the crowd: one instanced mesh
-    let pg = null, pm = null;
-    person.scene.traverse((o) => { if (o.isMesh && !pg) { pg = o.geometry; pm = o.material; } });
-    if (pg) {
-      const d = new Float32Array(bin), n = meta.count, st = meta.stride;
-      const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
-      pm?.dispose?.();
-      const crowd = new THREE.InstancedMesh(pg, mat, n);
-      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
-      for (let i = 0; i < n; i++) {
-        const k = i * st;
-        p.set(d[k], d[k + 1], d[k + 2]);
-        q.setFromAxisAngle(up, d[k + 3]);
-        s.setScalar(d[k + 4]);
-        crowd.setMatrixAt(i, m.compose(p, q, s));
-        crowd.setColorAt(i, c.setRGB(d[k + 5], d[k + 6], d[k + 7], THREE.LinearSRGBColorSpace));
-      }
-      crowd.instanceMatrix.needsUpdate = true;
-      crowd.instanceColor.needsUpdate = true;
-      group.add(crowd);
-    }
+// the stadium as one group: the site's stadium in its soccer state (stadiumAsset.js, from Ice_hockey_stadium.blend), in the
+// old model's units (it was 1 = about 37.6 m: the new pitch and stands land within 1% of the old ones, so the sections'
+// cameras keep their framing), turned so the pitch runs along z, its grass at y -0.112. No players; the audience only
+// where it is asked for (`crowd`: Solutions and Sponsorships). Loaded once per variant; each caller gets its own copy sharing
+// geometry and materials. Also used by Sponsorships, Digital Channels and Loyalty
+export const ST_K = 0.0266, ST_Y = -0.1144;
+const models = {};
+export function loadStadiumModel({ crowd = false } = {}) {
+  const key = crowd ? 'crowd' : 'plain';
+  models[key] ??= (async () => {
+    const [st, cr] = await Promise.all([loadStadium('soccer'), crowd ? loadCrowd() : null]);
+    const inner = new THREE.Group();
+    inner.add(st); if (cr) inner.add(cr);
+    inner.scale.setScalar(ST_K); inner.rotation.y = Math.PI / 2; inner.position.y = ST_Y;
+    const group = new THREE.Group(); group.add(inner);
     return group;
   })();
-  return model.then((g) => g.clone());
+  return models[key].then((g) => g.clone());
 }
 
 // the roof canopy the hero's stadium has (built in Blender for its render, FanNgage_Scene.blend: objects roof and roofLight),
@@ -131,10 +121,12 @@ export function createStadium(stage, { reduced }) {
   scene.add(world);
 
   let loaded = false, loading = false, size = stage.size;
+  const lamps = [];                                   // the floodlight lamps and the roof's LED rim (LAND_LIGHTS)
   async function load() {
     loading = true;
     try {
-      world.add(await loadStadiumModel(), roofCanopy());
+      world.add(await loadStadiumModel({ crowd: true }));   // fans: yes (asked for); players: no. Its own roof now (roofCanopy() unused)
+      world.traverse((o) => [].concat(o.material || []).forEach((m) => { if (LAND_LIGHTS[m.name] !== undefined && !lamps.includes(m)) lamps.push(m); }));
       loaded = true;
     } catch (e) {
       if (import.meta.env.DEV) console.warn('stadium', e);
@@ -268,7 +260,7 @@ export function createStadium(stage, { reduced }) {
         handover = hand <= 0 ? 0 : 1;
       }
       // the camera revolves around the stadium with the track (and drifts a little on its own)
-      const a = -0.6 + (n > 1 ? f / (n - 1) : 0) * TURN + (reduced ? 0 : t * 0.015);
+      const a = A0 + (n > 1 ? f / (n - 1) : 0) * TURN + (reduced ? 0 : t * 0.015);
       const rad = 1 - move * 0.08, h = 1.05 + Math.sin((n > 1 ? f / (n - 1) : 0) * Math.PI) * 0.3; // inside the bowl, over the stands
       camera.position.set(Math.sin(a) * 1.55 * rad, h, Math.cos(a) * 2.0 * rad); // an oval inside the bowl's rim (it is 3.6 x 4.6)
       camera.lookAt(0, 0.12, 0);
@@ -285,7 +277,13 @@ export function createStadium(stage, { reduced }) {
       r.setRenderTarget(rt);
       r.setClearColor(0x000000, 0);
       r.clear();
+      const keep = lamps.map((m) => [m.emissiveIntensity, m.color.clone()]);
+      if (handover < 1) lamps.forEach((m) => {
+        const [c, g] = LAND_LIGHTS[m.name], e = handover * handover;
+        m.color.multiplyScalar(c + (1 - c) * e); m.emissiveIntensity *= g + (1 - g) * e;
+      });
       r.render(scene, camera);
+      lamps.forEach((m, i) => { m.emissiveIntensity = keep[i][0]; m.color.copy(keep[i][1]); });
       r.setRenderTarget(null);
       r.render(quadScene, quadCam);
     },

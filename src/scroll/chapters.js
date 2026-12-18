@@ -3,7 +3,7 @@
 // screen picker and the key-feature buttons. The hero -> challenges depth move lives in src/scroll/depth.js.
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { CHAPTERS, CHALLENGES } from '../content/content.js';
+import { CHAPTERS } from '../content/content.js';
 import { playVideoLoader } from '../ui/videoLoader.js';
 import { animatedContent } from '../ui/animatedContent.js';
 
@@ -13,7 +13,7 @@ export const setChapter = (id) => setChapterFn(id);
 export const solutionsState = { f: 0, n: 1 };
 const narrow = () => window.matchMedia('(max-width: 900px)').matches;
 
-export function initChapters({ reduced, onFeature, onChallenge }) {
+export function initChapters({ reduced, onFeature }) {
   // ---- reveals ----
   if (!reduced) {
     document.documentElement.classList.add('anim');
@@ -58,41 +58,7 @@ export function initChapters({ reduced, onFeature, onChallenge }) {
   });
   setChapterFn('hero');
 
-  // ---- challenges: hovering (or focusing) a card expands it and shows its infographic ----
-  const grid = document.querySelector('.challenges__grid');
-  const cards = [...document.querySelectorAll('.ccard')];
-  const groups = [...document.querySelectorAll('.ig')];
-  const cap = document.querySelector('.infographic__cap');
-  const defaultCap = cap.textContent;
-  cap.classList.add('is-idle');
-  let active = -1;
-  const activate = (i) => {
-    if (i === active) return;
-    active = i;
-    cards.forEach((c, k) => { c.classList.toggle('is-on', k === i); c.setAttribute('aria-expanded', String(k === i)); });
-    groups.forEach((g) => g.classList.toggle('is-on', Number(g.dataset.ig) === i));
-    cap.textContent = i >= 0 ? CHALLENGES.items[i].title : defaultCap;
-    cap.classList.toggle('is-idle', i < 0);
-    onChallenge?.(i);                                  // desktop: its scene in the landed stadium (chalScenes.js)
-  };
-  cards.forEach((c, i) => {
-    c.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') activate(i); });
-    c.addEventListener('focus', () => activate(i));
-    c.addEventListener('click', () => activate(active === i && !c.matches(':hover') ? -1 : i));
-  });
-  grid.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') activate(-1); });
-  // desktop: each column keeps its closed height (so it stays centred where it is); an opened card makes room by
-  // easing the titles below it down, past the column's foot, instead of covering them. Nothing above it, the other
-  // column or the stadium (which follows the infographic) moves
-  const cols = [...document.querySelectorAll('.ccol')];
-  const lockRows = () => {
-    if (active >= 0) return;                          // measured closed only
-    cols.forEach((col) => { col.style.height = ''; if (!narrow()) col.style.height = `${col.offsetHeight}px`; });
-  };
-  lockRows();
-  document.fonts?.ready.then(lockRows);
-  window.addEventListener('resize', lockRows);
-  grid.addEventListener('focusout', (e) => { if (!grid.contains(e.relatedTarget)) activate(-1); });
+  // ---- challenges: a rounded carousel now (src/ui/chalCarousel.js) ----
 
   // ---- solutions: a track rising 15 degrees to the right; each solution holds for its own slice of scroll ----
   const sol = document.querySelector('#solutions');
